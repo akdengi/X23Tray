@@ -22,14 +22,17 @@ Icons at 32 px and at the real 16 px tray size: 100%, 64%, 33%, 9%, charging, of
   (green, orange up to 40%, red at the threshold from the settings). ⚡ while charging; all grey
   when the dongle is missing or the mouse sleeps or is switched off. The exact percentage is in
   the tooltip and the menu.
-- Tooltip with battery, current DPI step and polling rate.
+- Tooltip with battery, connection (2.4 GHz, cable or Bluetooth), current DPI step and polling rate.
 - A balloon warning on low battery (once per discharge).
 - Refreshes every 30 seconds, on a left click and from the menu. If the mouse disappears the
   icon turns grey and recovers when the mouse is back.
 
 ## Menu
 
-- Battery, connection type (cable / 2.4 GHz), current DPI step, polling rate.
+- Battery, connection (2.4 GHz dongle, cable or Bluetooth), current DPI step, polling rate.
+  The connection is told the same way as in the EWEADN web utility: dongle `04F3:026F`, cable
+  `04F3:026E`, Bluetooth — by the Bluetooth HID path in Windows. If several are present (say, the
+  dongle is plugged in while the mouse is on the cable), the one the mouse answers on is used.
 - **DPI step** — 1…6 (the table from the settings), sent to the mouse on selection.
 - **Polling rate** — 125…8000 Hz, only the values the mouse supports.
 - **Other settings — EWEADN web utility** — buttons, lighting, sleep, LOD and macros live in

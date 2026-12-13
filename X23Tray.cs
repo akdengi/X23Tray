@@ -45,6 +45,41 @@ namespace X23Tray
         [DllImport("user32.dll")]
         public static extern bool DestroyIcon(IntPtr h);
 
+        [StructLayout(LayoutKind.Sequential)]
+        struct HIDP_CAPS
+        {
+            public ushort Usage, UsagePage, InputReportByteLength, OutputReportByteLength, FeatureReportByteLength;
+            [MarshalAs(UnmanagedType.ByValArray, SizeConst = 17)] public ushort[] Reserved;
+            public ushort NumberLinkCollectionNodes, NumberInputButtonCaps, NumberInputValueCaps, NumberInputDataIndices,
+                NumberOutputButtonCaps, NumberOutputValueCaps, NumberOutputDataIndices,
+                NumberFeatureButtonCaps, NumberFeatureValueCaps, NumberFeatureDataIndices;
+        }
+        [DllImport("hid.dll")]
+        static extern bool HidD_GetPreparsedData(SafeFileHandle h, out IntPtr data);
+        [DllImport("hid.dll")]
+        static extern bool HidD_FreePreparsedData(IntPtr data);
+        [DllImport("hid.dll")]
+        static extern int HidP_GetCaps(IntPtr data, out HIDP_CAPS caps);
+
+        // Страница использования и длины входного и feature-отчётов коллекции (открывается без прав на чтение).
+        public static bool Caps(string path, out int page, out int inLen, out int featLen)
+        {
+            page = inLen = featLen = 0;
+            using (var h = CreateFile(path, 0, 3, IntPtr.Zero, 3, 0, IntPtr.Zero))
+            {
+                IntPtr pp;
+                if (h.IsInvalid || !HidD_GetPreparsedData(h, out pp)) return false;
+                try
+                {
+                    HIDP_CAPS c;
+                    if (HidP_GetCaps(pp, out c) != 0x00110000) return false; // HIDP_STATUS_SUCCESS
+                    page = c.UsagePage; inLen = c.InputReportByteLength; featLen = c.FeatureReportByteLength;
+                    return true;
+                }
+                finally { HidD_FreePreparsedData(pp); }
+            }
+        }
+
         public static List<string> HidPaths()
         {
             var list = new List<string>();
@@ -87,7 +122,7 @@ namespace X23Tray
             { "tip.nodongle", new[] { "X23: донгл не найден", "X23: dongle not found", "X23：未找到接收器", "X23: Dongle nicht gefunden", "X23: receptor no encontrado", "X23 : dongle introuvable", "X23: dongle non trovato" } },
             { "tip.wait", new[] { "X23: жду ответа мыши", "X23: waiting for the mouse", "X23：等待鼠标响应", "X23: warte auf die Maus", "X23: esperando al ratón", "X23 : en attente de la souris", "X23: in attesa del mouse" } },
             { "tip.offline", new[] { "X23: мышь не на связи (спит или выключена)", "X23: mouse offline (asleep or switched off)", "X23：鼠标未连接（休眠或已关机）", "X23: Maus offline (schläft oder ist aus)", "X23: ratón sin conexión (suspendido o apagado)", "X23 : souris hors ligne (en veille ou éteinte)", "X23: mouse offline (in sospensione o spento)" } },
-            { "tip.status", new[] { "X23: заряд {0}\n{1} · {2}", "X23: battery {0}\n{1} · {2}", "X23：电量 {0}\n{1} · {2}", "X23: Akku {0}\n{1} · {2}", "X23: batería {0}\n{1} · {2}", "X23 : batterie {0}\n{1} · {2}", "X23: batteria {0}\n{1} · {2}" } },
+            { "tip.status", new[] { "X23: {0} · {3}\n{1} · {2}", "X23: {0} · {3}\n{1} · {2}", "X23：{0} · {3}\n{1} · {2}", "X23: {0} · {3}\n{1} · {2}", "X23: {0} · {3}\n{1} · {2}", "X23 : {0} · {3}\n{1} · {2}", "X23: {0} · {3}\n{1} · {2}" } },
             { "battery.charging", new[] { "заряжается", "charging", "充电中", "lädt", "cargando", "en charge", "in carica" } },
             { "battery.full", new[] { "заряжена, 100%", "charged, 100%", "已充满 100%", "voll geladen, 100 %", "cargada, 100 %", "chargée, 100 %", "carica completa, 100%" } },
             { "dpi.level", new[] { "{0} (ступень {1})", "{0} (step {1})", "{0}（第 {1} 档）", "{0} (Stufe {1})", "{0} (nivel {1})", "{0} (niveau {1})", "{0} (livello {1})" } },
@@ -97,6 +132,7 @@ namespace X23Tray
             { "menu.battery", new[] { "Заряд: {0}", "Battery: {0}", "电量：{0}", "Akku: {0}", "Batería: {0}", "Batterie : {0}", "Batteria: {0}" } },
             { "menu.link", new[] { "Подключение: {0}", "Connection: {0}", "连接：{0}", "Verbindung: {0}", "Conexión: {0}", "Connexion : {0}", "Connessione: {0}" } },
             { "link.cable", new[] { "кабель", "cable", "有线", "Kabel", "cable", "câble", "cavo" } },
+            { "link.bt", new[] { "Bluetooth", "Bluetooth", "蓝牙", "Bluetooth", "Bluetooth", "Bluetooth", "Bluetooth" } },
             { "link.24", new[] { "2.4 ГГц", "2.4 GHz", "2.4 GHz", "2,4 GHz", "2,4 GHz", "2,4 GHz", "2,4 GHz" } },
             { "menu.now", new[] { "Сейчас: {0}", "Now: {0}", "当前：{0}", "Aktuell: {0}", "Ahora: {0}", "Actuel : {0}", "Attuale: {0}" } },
             { "menu.rate", new[] { "Опрос: {0}", "Polling: {0}", "回报率：{0}", "Abfrage: {0}", "Sondeo: {0}", "Interrogation : {0}", "Polling: {0}" } },
@@ -160,17 +196,22 @@ namespace X23Tray
         }
     }
 
+    // Как мышь подключена. Так же решает веб-утилита EWEADN: PID 026F — донгл 2,4 ГГц, 026E — кабель,
+    // остальное — Bluetooth; здесь Bluetooth вдобавок узнаётся по пути устройства.
+    enum Link { Dongle, Cable, Bluetooth }
+
     class MouseStatus
     {
         public int LinkStatus, Level, ReportRate, Battery, BatteryStatus, MaxReportRate, SensorType;
-        public bool Wired;
+        public Link Link;
         public DateTime When;
     }
 
     // Работа с устройством. Все команды идут под замком; чтение статуса — в своём потоке.
     class Mouse : IDisposable
     {
-        const int ReportLen = 32; // байт с ID отчёта, по HID-описанию донгла
+        const int ReportLen = 32; // наименьшая длина служебных отчётов с ID; у донгла 32 и 32, у кабеля 32 и 136
+        int inLen = ReportLen, featLen = ReportLen; // настоящие длины — из HID-описания устройства
         SafeFileHandle input, feature;
         FileStream inputStream;
         Thread reader;
@@ -178,32 +219,86 @@ namespace X23Tray
         int seq = 1;
         volatile bool disposed;
 
-        public bool Wired { get; private set; }
+        public Link Link { get; private set; }
         public ushort Pid { get; private set; }
         public event Action<MouseStatus> StatusReceived;
         public event Action Lost;
 
-        public static Mouse Open()
+        // Найденное устройство: коллекция для входного отчёта 4 (статус) и для feature-отчётов 5/6 (команды).
+        public class Candidate { public string Input, Feature; public ushort Pid; public Link Link; public int InLen, FeatLen; }
+
+        // Все подходящие устройства в порядке предпочтения: кабель, донгл, Bluetooth.
+        //  USB — любая мышь EWEADN на Elan (VID 04F3) с интерфейсом mi_01, как ищет веб-утилита;
+        //  Bluetooth — HID-устройство Elan с GUID HID-сервиса Bluetooth (классический 1124 или BLE 1812) в пути.
+        //  Нужные коллекции узнаются по HID-описанию, а не по номерам: страница 0x0A, входной отчёт от 32 байт
+        //  (статус) и feature-отчёт от 32 байт (команды). У донгла это COL03/COL04, у кабеля — COL04/COL05 (feature 136 байт).
+        public static List<Candidate> Candidates()
         {
-            string col3 = null, col4 = null; ushort pid = 0;
-            // Подходит любая мышь EWEADN на Elan (VID 04F3) с интерфейсом mi_01 и коллекциями COL03/COL04 —
-            // по такому же признаку устройство ищет официальная веб-утилита. У X23 Pro донгл 026F, кабель 026E.
+            var found = new Dictionary<string, Candidate>();
             foreach (string p in Native.HidPaths())
             {
                 string l = p.ToLowerInvariant();
-                int at = l.IndexOf("vid_04f3&pid_");
-                if (at < 0 || !l.Contains("&mi_01")) continue;
-                if (l.Contains("&col03")) { col3 = p; pid = ParsePid(l, at + 13); }
-                else if (l.Contains("&col04")) col4 = p;
+                bool bt = l.Contains("{00001124-") || l.Contains("{00001812-");
+                int at = bt ? Math.Max(l.IndexOf("vid&000204f3_pid&"), l.IndexOf("vid&0204f3_pid&")) : l.IndexOf("vid_04f3&pid_");
+                if (at < 0) continue;
+                if (!bt && !l.Contains("&mi_01")) continue;
+                int page, inLen, featLen;
+                if (!Native.Caps(p, out page, out inLen, out featLen) || page != 0x0A) continue;
+                bool isInput = inLen >= ReportLen, isFeature = featLen >= ReportLen;
+                if (!isInput && !isFeature) continue;
+                // Коллекции одного устройства различаются только номером коллекции и последним числом экземпляра.
+                string key = System.Text.RegularExpressions.Regex.Replace(l, @"&col[0-9a-f]+|&[0-9a-f]+#\{4d1e55b2.*$", "");
+                Candidate c;
+                if (!found.TryGetValue(key, out c))
+                {
+                    ushort pid = ParsePid(l, l.IndexOf("pid", at) + 4);
+                    found[key] = c = new Candidate { Pid = pid, Link = bt ? Link.Bluetooth : pid == 0x026E ? Link.Cable : Link.Dongle };
+                }
+                if (isInput && c.Input == null) { c.Input = p; c.InLen = inLen; }
+                if (isFeature && c.Feature == null) { c.Feature = p; c.FeatLen = featLen; }
             }
-            if (col3 == null || col4 == null) return null;
+            var list = new List<Candidate>();
+            foreach (var c in found.Values) if (c.Input != null && c.Feature != null) list.Add(c);
+            list.Sort((a, b) => RankOf(a.Link).CompareTo(RankOf(b.Link)));
+            return list;
+        }
+
+        static int RankOf(Link k) { return k == Link.Cable ? 0 : k == Link.Dongle ? 1 : 2; }
+
+        // Если подходящих устройств несколько (например, донгл в порту, а мышь по кабелю или по Bluetooth),
+        // берём первое, у которого мышь на связи; если никто не на связи — первое по порядку.
+        public static Mouse Open()
+        {
+            var list = Candidates();
+            if (list.Count == 0) return null;
+            if (list.Count == 1) return Open(list[0]);
+            Mouse first = null;
+            foreach (var c in list)
+            {
+                var m = Open(c);
+                if (m == null) continue;
+                int link = -1;
+                var got = new ManualResetEvent(false);
+                Action<MouseStatus> h = s => { link = s.LinkStatus; got.Set(); };
+                m.StatusReceived += h;
+                if (m.RequestStatus()) got.WaitOne(600);
+                m.StatusReceived -= h;
+                if (link > 0) { if (first != null) first.Dispose(); return m; }
+                if (first == null) first = m; else m.Dispose();
+            }
+            return first;
+        }
+
+        static Mouse Open(Candidate c)
+        {
             var m = new Mouse();
-            m.Pid = pid;
-            m.Wired = pid == 0x026E;
-            m.input = Native.CreateFile(col3, 0xC0000000, 3, IntPtr.Zero, 3, 0x40000000, IntPtr.Zero);
-            m.feature = Native.CreateFile(col4, 0xC0000000, 3, IntPtr.Zero, 3, 0, IntPtr.Zero);
+            m.Pid = c.Pid;
+            m.Link = c.Link;
+            m.inLen = c.InLen; m.featLen = c.FeatLen;
+            m.input = Native.CreateFile(c.Input, 0xC0000000, 3, IntPtr.Zero, 3, 0x40000000, IntPtr.Zero);
+            m.feature = Native.CreateFile(c.Feature, 0xC0000000, 3, IntPtr.Zero, 3, 0, IntPtr.Zero);
             if (m.input.IsInvalid || m.feature.IsInvalid) { m.Dispose(); return null; }
-            m.inputStream = new FileStream(m.input, FileAccess.ReadWrite, ReportLen + 1, true);
+            m.inputStream = new FileStream(m.input, FileAccess.ReadWrite, m.inLen, true);
             m.reader = new Thread(m.ReadLoop) { IsBackground = true, Name = "X23 reader" };
             m.reader.Start();
             return m;
@@ -223,7 +318,7 @@ namespace X23Tray
 
         void ReadLoop()
         {
-            var buf = new byte[ReportLen + 1];
+            var buf = new byte[inLen];
             try
             {
                 while (!disposed)
@@ -238,7 +333,7 @@ namespace X23Tray
                         {
                             LinkStatus = buf[1], Level = buf[2], ReportRate = buf[3], Battery = buf[4],
                             BatteryStatus = buf[5], MaxReportRate = buf[8], SensorType = buf[9],
-                            Wired = Wired, When = DateTime.Now
+                            Link = Link, When = DateTime.Now
                         };
                         var h = StatusReceived; if (h != null) h(s);
                     }
@@ -253,7 +348,7 @@ namespace X23Tray
         {
             lock (cmdLock)
             {
-                var f = new byte[ReportLen + 1]; f[0] = 5;
+                var f = new byte[featLen]; f[0] = 5;
                 return Native.HidD_GetFeature(feature, f, f.Length);
             }
         }
@@ -276,7 +371,7 @@ namespace X23Tray
                 for (int i = 0; i < b.Count; i++) if (i != 3) sum += b[i];
                 b.Insert(3, (byte)(sum & 255));
 
-                var report = new byte[ReportLen];
+                var report = new byte[featLen]; // команда — 32 байта, остаток (у кабеля) нулями
                 report[0] = 6;
                 for (int i = 0; i < ReportLen - 1; i++) report[i + 1] = b[i];
 
@@ -285,7 +380,7 @@ namespace X23Tray
                     Thread.Sleep(100 + attempt * 50);
                     Native.HidD_SetFeature(feature, report, report.Length);
                     Thread.Sleep(60);
-                    var ack = new byte[ReportLen + 1]; ack[0] = 6;
+                    var ack = new byte[featLen]; ack[0] = 6;
                     if (Native.HidD_GetFeature(feature, ack, ack.Length) && ack[1] == 1) return true;
                 }
                 return false;
@@ -548,6 +643,8 @@ namespace X23Tray
 
         void Refresh()
         {
+            // Мышь не на связи, а подходящих устройств несколько: возможно, она перешла на кабель или Bluetooth.
+            if (mouse != null && status != null && status.LinkStatus == 0 && Mouse.Candidates().Count > 1) Disconnect();
             if (mouse == null) Connect();
             if (mouse != null && !mouse.RequestStatus()) Disconnect();
             Redraw();
@@ -598,12 +695,23 @@ namespace X23Tray
             return status.Battery + "%";
         }
 
-        string CurrentDpiText()
+        string LinkText()
+        {
+            return L.T(status.Link == Link.Cable ? "link.cable" : status.Link == Link.Bluetooth ? "link.bt" : "link.24");
+        }
+
+        string DpiValueText()
         {
             int lvl = status.Level;
-            string val = lvl >= 0 && lvl < settings.Dpi.Length ? settings.Dpi[lvl] + " DPI" : "DPI";
-            return L.T("dpi.level", val, lvl + 1);
+            return lvl >= 0 && lvl < settings.Dpi.Length ? settings.Dpi[lvl] + " DPI" : "DPI";
         }
+
+        string CurrentDpiText() { return L.T("dpi.level", DpiValueText(), status.Level + 1); }
+
+        // NotifyIcon.Text в .NET Framework принимает не больше 63 символов, длиннее — исключение,
+        // и подсказка застревает на старом тексте. Поэтому тексты короткие, а на всякий случай — обрезка.
+        public const int TipMax = 63;
+        public static string Tip(string s) { return s.Length > TipMax ? s.Substring(0, TipMax - 1) + "…" : s; }
 
         void Redraw()
         {
@@ -611,8 +719,8 @@ namespace X23Tray
             if (mouse == null) tip = L.T("tip.nodongle");
             else if (status == null) tip = L.T("tip.wait");
             else if (status.LinkStatus == 0) tip = L.T("tip.offline");
-            else tip = L.T("tip.status", BatteryText(), CurrentDpiText(), RateText(status.ReportRate));
-            tray.Text = tip.Length > 127 ? tip.Substring(0, 127) : tip;
+            else tip = L.T("tip.status", BatteryText(), DpiValueText(), RateText(status.ReportRate), LinkText());
+            tray.Text = Tip(tip);
             SetIcon();
         }
 
@@ -738,7 +846,7 @@ namespace X23Tray
             else
             {
                 m.Items.Add(Info(L.T("menu.battery", BatteryText())));
-                m.Items.Add(Info(L.T("menu.link", status.Wired ? L.T("link.cable") : L.T("link.24"))));
+                m.Items.Add(Info(L.T("menu.link", LinkText())));
                 m.Items.Add(Info(L.T("menu.now", CurrentDpiText())));
                 m.Items.Add(Info(L.T("menu.rate", RateText(status.ReportRate))));
                 m.Items.Add(new ToolStripSeparator());
@@ -961,10 +1069,21 @@ namespace X23Tray
                 foreach (string key in L.Keys)
                 {
                     if (L.Width(key) != L.Codes.Length) { Console.WriteLine(code + " " + key + ": " + L.Width(key) + " of " + L.Codes.Length + " columns"); bad++; continue; }
-                    if (L.T(key, 1, 2, 3) == key) { Console.WriteLine(code + " " + key + ": missing"); bad++; }
+                    if (L.T(key, 1, 2, 3, 4) == key) { Console.WriteLine(code + " " + key + ": missing"); bad++; }
                 }
             }
-            Console.WriteLine(bad == 0 ? "OK: " + L.KeyCount + " keys x " + L.Codes.Length + " languages" : bad + " problems");
+            // Самая длинная подсказка в каждом языке должна влезать в NotifyIcon.Text без обрезки.
+            foreach (string code in L.Codes)
+            {
+                L.Code = code;
+                var tips = new List<string> { L.T("tip.nodongle"), L.T("tip.wait"), L.T("tip.offline") };
+                foreach (string bat in new[] { "100%", L.T("battery.charging"), L.T("battery.full") })
+                    foreach (string link in new[] { "link.24", "link.cable", "link.bt" })
+                        tips.Add(L.T("tip.status", bat, "12000 DPI", L.T("rate.hz", 8000), L.T(link)));
+                foreach (string tip in tips)
+                    if (tip.Length > TrayApp.TipMax) { Console.WriteLine(code + " tooltip " + tip.Length + " > " + TrayApp.TipMax + ": " + tip.Replace("\n", " | ")); bad++; }
+            }
+            Console.WriteLine(bad == 0 ? "OK: " + L.KeyCount + " keys x " + L.Codes.Length + " languages, tooltips <= " + TrayApp.TipMax : bad + " problems");
         }
 
         static void RenderSamples(string dir)
@@ -991,12 +1110,13 @@ namespace X23Tray
         {
             var m = Mouse.Open();
             if (m == null) { Console.WriteLine("device not found"); return; }
-            Console.WriteLine("pid=0x" + m.Pid.ToString("x4"));
+            foreach (var c in Mouse.Candidates()) Console.WriteLine("found " + c.Link + " pid=0x" + c.Pid.ToString("x4") + " " + c.Input);
+            Console.WriteLine("pid=0x" + m.Pid.ToString("x4") + " link=" + m.Link);
             var done = new ManualResetEvent(false);
             m.StatusReceived += s =>
             {
-                Console.WriteLine("link={0} level={1} rate={2} battery={3} batteryStatus={4} maxRate={5} sensor={6} wired={7}",
-                    s.LinkStatus, s.Level, s.ReportRate, s.Battery, s.BatteryStatus, s.MaxReportRate, s.SensorType, s.Wired);
+                Console.WriteLine("link={0} level={1} rate={2} battery={3} batteryStatus={4} maxRate={5} sensor={6} via={7}",
+                    s.LinkStatus, s.Level, s.ReportRate, s.Battery, s.BatteryStatus, s.MaxReportRate, s.SensorType, s.Link);
                 done.Set();
             };
             Console.WriteLine("request=" + m.RequestStatus());
