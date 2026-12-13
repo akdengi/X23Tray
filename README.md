@@ -1,90 +1,120 @@
-# X23Tray — индикатор заряда и настроек для мыши EWEADN X23 Pro
+# X23Tray — battery and settings indicator for EWEADN X23 series mice
 
-Значок в трее Windows с зарядом мыши X23 Pro (по донглу 2,4 ГГц и по кабелю) и меню для смены
-ступени DPI и частоты опроса. Один файл C#, собирается встроенным компилятором Windows —
-ничего устанавливать не нужно.
+**English** · [Русский](README.ru.md)
 
-![Значки: 100%, 64%, 33%, 9%, заряжается, нет связи](icons/32_100.png)
-![64%](icons/32_64.png) ![33%](icons/32_33.png) ![9%](icons/32_9.png)
-![заряжается](icons/32_chg.png) ![нет связи](icons/32_off.png)
+[![release](https://img.shields.io/github/v/release/akdengi/X23Tray?display_name=tag)](https://github.com/akdengi/X23Tray/releases/latest)
+[![license](https://img.shields.io/github/license/akdengi/X23Tray)](LICENSE)
 
-## Что показывает
+A Windows tray icon with the battery level of an EWEADN X23 Pro mouse (2.4 GHz dongle or
+cable), plus a menu for the DPI step and polling rate. One C# file, built with the compiler
+that ships with Windows — nothing to install.
 
-- Заряд числом в значке; заливка снизу пропорциональна заряду, цвет — по уровню
-  (зелёный, оранжевый до 40%, красный на пороге из настроек). При зарядке — ⚡,
-  если донгл не найден или мышь спит/выключена — «–».
-- Подсказка при наведении: заряд, текущая ступень DPI, частота опроса.
-- Всплывающее предупреждение о низком заряде (один раз до подзарядки).
-- Обновление раз в 30 секунд, по клику на значок и из меню. Если мышь пропала,
-  значок сам переходит в «–», а после включения восстанавливается.
+![Icons: 100%, 64%, 33%, 9%, charging, offline](icons/32_100.png) ![64%](icons/32_64.png)
+![33%](icons/32_33.png) ![9%](icons/32_9.png) ![charging](icons/32_chg.png) ![offline](icons/32_off.png)
 
-## Меню
+## What it shows
 
-- Заряд, тип подключения (кабель / 2,4 ГГц), текущая ступень DPI, частота опроса.
-- **Ступень DPI** — 1…6 (таблица из настроек), значение отправляется в мышь.
-- **Частота опроса** — 125…8000 Гц, только те, что поддерживает мышь.
-- **Остальные настройки — веб-утилита EWEADN** — кнопки, подсветка, сон, LOD, макросы
-  настраиваются в официальной утилите (открывается в Chrome или Edge).
-- **Запускать при входе в Windows** — автозапуск через `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`.
-- **Открыть файл настроек**, **Обновить**, **Выход**. Второй экземпляр не запускается.
+- Battery as a number in the icon; the fill grows from the bottom with the charge, the colour
+  follows the level (green, orange up to 40%, red at the threshold from the settings). ⚡ while
+  charging; "–" when the dongle is missing or the mouse sleeps or is switched off.
+- Tooltip with battery, current DPI step and polling rate.
+- A balloon warning on low battery (once per discharge).
+- Refreshes every 30 seconds, on a left click and from the menu. If the mouse disappears the
+  icon falls back to "–" and recovers when the mouse is back.
 
-## Сборка и запуск
+## Menu
 
-Нужна 64-битная Windows 10/11 и .NET Framework 4.x (есть в системе по умолчанию).
+- Battery, connection type (cable / 2.4 GHz), current DPI step, polling rate.
+- **DPI step** — 1…6 (the table from the settings), sent to the mouse on selection.
+- **Polling rate** — 125…8000 Hz, only the values the mouse supports.
+- **Other settings — EWEADN web utility** — buttons, lighting, sleep, LOD and macros live in
+  the official E-HUB utility, which opens in Chrome or Edge.
+- **Run at Windows sign-in** — autostart via `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`.
+- **Open the settings file**, **Refresh**, **Language**, **Exit**. A second instance does not start.
+
+## Supported models
+
+Tested on the **X23 Pro**. The X23 and X23 SE are configured by the same EWEADN web utility
+(Elan `04F3` HID, interface `mi_01`, collections `COL03`/`COL04`), and this application now follows
+that utility instead of hard-coded X23 Pro IDs, so they are expected to work. To check your mouse:
+
+```bat
+X23Status.exe --status
+```
+
+If it prints a `pid=` line followed by `link=1 … battery=` — the model is supported. If it prints
+`no status report`, the protocol of that model differs; please open an issue with the full output.
+
+## Languages
+
+The interface speaks Russian, English, Simplified Chinese, German, Spanish, French and Italian.
+Pick the language in the menu (**Language**), or set `lang=` in the settings file; by default the
+language of Windows is used. All strings live in one table (`class L` in `X23Tray.cs`), so adding
+another language is a few lines.
+
+## Build and run
+
+Needs 64-bit Windows 10/11 and .NET Framework 4.x (present by default).
 
 ```bat
 build.cmd
 ```
 
-Получаются два файла из одного исходника:
+The version from the `VERSION` file is embedded into both executables
+(Explorer → Properties → Details).
 
-- `X23Tray.exe` — сама программа, без консольного окна;
-- `X23Status.exe` — та же программа в консольном режиме для диагностики.
+- `X23Tray.exe` — the application itself, no console window;
+- `X23Status.exe` — the same program in console mode, for diagnostics.
 
-Запустите `X23Tray.exe`. Автозапуск включается пунктом меню или ярлыком в
-`%APPDATA%\Microsoft\Windows\Start Menu\Programs\Startup`.
+Run `X23Tray.exe`. Autostart is a menu item, or drop a shortcut into
+`%APPDATA%\Microsoft\Windows\Start Menu\Programs\Startup`. Ready-made builds are on the
+[Releases](https://github.com/akdengi/X23Tray/releases) page.
 
-## Настройки
+## Settings
 
-Файл `%APPDATA%\X23Tray\settings.ini` создаётся при первом запуске:
+`%APPDATA%\X23Tray\settings.ini` is created on the first run, comments in the current UI language:
 
 ```ini
-# Ступени DPI (1–8 значений, шаг 100)
 dpi=800,1600,2400,3200,6400,12000
-# Предупреждать, когда заряд ниже, %
 lowbattery=15
+lang=
 ```
 
-Мышь не хранит значения DPI — она сообщает только номер ступени, поэтому таблица хранится
-в файле и целиком отправляется в мышь при выборе ступени. Значения должны совпадать
-с выставленными в веб-утилите.
+The mouse does not store DPI values, only the step number, so the table lives in the file and is
+sent to the mouse as a whole whenever a step is picked. It must match the EWEADN web utility.
 
-## Командная строка
+## Command line
 
 ```bat
-X23Status.exe --status                  :: состояние мыши одной строкой
-X23Status.exe --status --rate 1         :: статус и смена частоты на код 1 (1000 Гц)
-X23Tray.exe --render C:\temp\icons      :: отрисовать значки 16/20/24/32 px для проверки
+X23Status.exe --status                 :: mouse state in one line
+X23Status.exe --status --rate 1        :: state and switch to rate code 1 (1000 Hz)
+X23Status.exe --test                   :: check the translation table
+X23Tray.exe --render C:\temp\icons     :: draw the 16/20/24/32 px icons for review
 ```
 
-## Как это работает
+## How it works
 
-Протокол снят с официальной веб-утилиты hub.eweadn.cn и работает через HID-интерфейс `mi_01`:
+The protocol was taken from the official EWEADN web utility at hub.eweadn.cn and talks to the
+`mi_01` HID interface:
 
 | | |
 |---|---|
-| Донгл 2,4 ГГц | `VID_04F3&PID_026F&MI_01`, коллекции `COL03` (входные отчёты) и `COL04` (feature) |
-| Кабель | `VID_04F3&PID_026E&MI_01` |
-| Статус | входной отчёт 4: связь, номер ступени DPI, частота, заряд, состояние заряда, максимум частоты, тип датчика; запрос — `GetFeature(5)` на `COL04` |
-| Команда | `SetFeature(6)` на `COL04`: `[cmd, seq, 1, checksum, данные…, паддинг]`; подтверждение — `GetFeature(6)`, байт 1 == 1; до 3 попыток |
-| Контрольная сумма | `6 + сумма байт`, кроме позиции 3 |
-| Частота опроса | команда 4, код: 8→125, 4→250, 2→500, 1→1000, 17→2000, 18→4000, 20→8000 Гц |
-| DPI | команда 2, отдельно ось X (2) и Y (18): уровень, маска ступеней, 8 пар «младший/старший» с кодом `значение/шаг − 1`; шаг 50 DPI (100 у датчика 17), потолок 12000/26000/30000 по типу датчика |
+| 2.4 GHz dongle | `VID_04F3&PID_026F&MI_01`, collections `COL03` (input reports) and `COL04` (feature) |
+| Cable | `VID_04F3&PID_026E&MI_01` |
+| Status | input report 4: link, DPI step number, rate, battery, charge state, max rate, sensor type; requested with `GetFeature(5)` on `COL04` |
+| Command | `SetFeature(6)` on `COL04`: `[cmd, seq, 1, checksum, data…, padding]`, confirmed by `GetFeature(6)` with byte 1 == 1; up to 3 attempts |
+| Checksum | `6 + sum of bytes`, excluding position 3 |
+| Polling rate | command 4, code: 8→125, 4→250, 2→500, 1→1000, 17→2000, 18→4000, 20→8000 Hz |
+| DPI | command 2, X axis (2) and Y axis (18) separately: step, step mask, 8 little/big-endian pairs with the code `value/step − 1`; step 50 DPI (100 for sensor 17), ceiling 12000/26000/30000 by sensor type |
 
-## Ограничения
+## Limitations
 
-- Протокол закрытый и восстановлен по веб-утилите: новая прошивка или ревизия устройства
-  может его сломать — тогда программа просто покажет «–».
-- Таблица DPI и порог предупреждения задаются вручную и должны совпадать с веб-утилитой.
-- Программа не ходит в сеть; единственное действие с сетью — открытие страницы
-  официальной утилиты EWEADN в браузере по команде из меню.
+- The protocol is closed and was reverse-engineered from the web utility: a new firmware or a
+  different hardware revision may break it — the program then simply shows "–".
+- The DPI table and the low-battery threshold are set by hand and must match the web utility.
+- The application makes no network calls; the only network action is opening the official
+  EWEADN utility page in the browser from the menu.
+
+## License
+
+[MIT](LICENSE) © 2026 akdengi

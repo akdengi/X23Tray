@@ -1,4 +1,5 @@
-// X23Tray — значок в трее для мыши EWEADN X23 Pro (донгл 2.4 ГГц 04F3:026F, провод 04F3:026E).
+// X23Tray — значок в трее для мышей EWEADN X23 (X23 Pro: донгл 04F3:026F, кабель 04F3:026E;
+// остальные модели ищутся как в веб-утилите — любой Elan 04F3 с интерфейсом mi_01 и коллекциями COL03/COL04).
 // Протокол взят из официальной веб-утилиты hub.eweadn.cn:
 //   статус  — входной отчёт 4 на коллекции COL03 (запрашивается чтением feature-отчёта 5 на COL04);
 //   команды — feature-отчёт 6 на COL04: [cmd, seq, 1, checksum, данные..., паддинг], подтверждение — feature 6, байт 1 == 1.
@@ -8,6 +9,7 @@ using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Drawing.Text;
+using System.Globalization;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Text;
@@ -72,6 +74,79 @@ namespace X23Tray
         }
     }
 
+    // Строки интерфейса: ключ → текст для каждого языка из Codes, в том же порядке.
+    // Язык по умолчанию — язык Windows; выбор запоминается в settings.ini (lang=).
+    static class L
+    {
+        public static readonly string[] Codes = { "ru", "en", "zh", "de", "es", "fr", "it" };
+        public static readonly string[] Names = { "Русский", "English (US)", "中文", "Deutsch", "Español", "Français", "Italiano" };
+        public static string Code = "ru";
+
+        static readonly Dictionary<string, string[]> S = new Dictionary<string, string[]> {
+        //                                            ru, en, zh, de, es, fr, it
+            { "tip.nodongle", new[] { "X23: донгл не найден", "X23: dongle not found", "X23：未找到接收器", "X23: Dongle nicht gefunden", "X23: receptor no encontrado", "X23 : dongle introuvable", "X23: dongle non trovato" } },
+            { "tip.wait", new[] { "X23: жду ответа мыши", "X23: waiting for the mouse", "X23：等待鼠标响应", "X23: warte auf die Maus", "X23: esperando al ratón", "X23 : en attente de la souris", "X23: in attesa del mouse" } },
+            { "tip.offline", new[] { "X23: мышь не на связи (спит или выключена)", "X23: mouse offline (asleep or switched off)", "X23：鼠标未连接（休眠或已关机）", "X23: Maus offline (schläft oder ist aus)", "X23: ratón sin conexión (suspendido o apagado)", "X23 : souris hors ligne (en veille ou éteinte)", "X23: mouse offline (in sospensione o spento)" } },
+            { "tip.status", new[] { "X23: заряд {0}\n{1} · {2}", "X23: battery {0}\n{1} · {2}", "X23：电量 {0}\n{1} · {2}", "X23: Akku {0}\n{1} · {2}", "X23: batería {0}\n{1} · {2}", "X23 : batterie {0}\n{1} · {2}", "X23: batteria {0}\n{1} · {2}" } },
+            { "battery.charging", new[] { "заряжается", "charging", "充电中", "lädt", "cargando", "en charge", "in carica" } },
+            { "battery.full", new[] { "заряжена, 100%", "charged, 100%", "已充满 100%", "voll geladen, 100 %", "cargada, 100 %", "chargée, 100 %", "carica completa, 100%" } },
+            { "dpi.level", new[] { "{0} (ступень {1})", "{0} (step {1})", "{0}（第 {1} 档）", "{0} (Stufe {1})", "{0} (nivel {1})", "{0} (niveau {1})", "{0} (livello {1})" } },
+            { "menu.nodongle", new[] { "Донгл не найден", "Dongle not found", "未找到接收器", "Dongle nicht gefunden", "Receptor no encontrado", "Dongle introuvable", "Dongle non trovato" } },
+            { "menu.wait", new[] { "Жду ответа мыши…", "Waiting for the mouse…", "等待鼠标响应…", "Warte auf die Maus…", "Esperando al ratón…", "En attente de la souris…", "In attesa del mouse…" } },
+            { "menu.offline", new[] { "Мышь не на связи (спит или выключена)", "Mouse offline (asleep or switched off)", "鼠标未连接（休眠或已关机）", "Maus offline (schläft oder ist aus)", "Ratón sin conexión (suspendido o apagado)", "Souris hors ligne (en veille ou éteinte)", "Mouse offline (in sospensione o spento)" } },
+            { "menu.battery", new[] { "Заряд: {0}", "Battery: {0}", "电量：{0}", "Akku: {0}", "Batería: {0}", "Batterie : {0}", "Batteria: {0}" } },
+            { "menu.link", new[] { "Подключение: {0}", "Connection: {0}", "连接：{0}", "Verbindung: {0}", "Conexión: {0}", "Connexion : {0}", "Connessione: {0}" } },
+            { "link.cable", new[] { "кабель", "cable", "有线", "Kabel", "cable", "câble", "cavo" } },
+            { "link.24", new[] { "2.4 ГГц", "2.4 GHz", "2.4 GHz", "2,4 GHz", "2,4 GHz", "2,4 GHz", "2,4 GHz" } },
+            { "menu.now", new[] { "Сейчас: {0}", "Now: {0}", "当前：{0}", "Aktuell: {0}", "Ahora: {0}", "Actuel : {0}", "Attuale: {0}" } },
+            { "menu.rate", new[] { "Опрос: {0}", "Polling: {0}", "回报率：{0}", "Abfrage: {0}", "Sondeo: {0}", "Interrogation : {0}", "Polling: {0}" } },
+            { "menu.dpi", new[] { "Ступень DPI", "DPI step", "DPI 档位", "DPI-Stufe", "Nivel de DPI", "Niveau de DPI", "Livello DPI" } },
+            { "menu.dpiedit", new[] { "Изменить таблицу DPI…", "Edit the DPI table…", "编辑 DPI 档位表…", "DPI-Tabelle bearbeiten…", "Editar la tabla de DPI…", "Modifier la table de DPI…", "Modifica la tabella DPI…" } },
+            { "menu.ratemenu", new[] { "Частота опроса", "Polling rate", "回报率", "Abfragerate", "Frecuencia de sondeo", "Fréquence d'interrogation", "Frequenza di polling" } },
+            { "menu.web", new[] { "Остальные настройки — веб-утилита EWEADN…", "Other settings — EWEADN web utility…", "其他设置 — EWEADN 网页工具…", "Weitere Einstellungen — EWEADN-Webtool…", "Más ajustes: utilidad web de EWEADN…", "Autres réglages — utilitaire web EWEADN…", "Altre impostazioni: utility web EWEADN…" } },
+            { "menu.refresh", new[] { "Обновить", "Refresh", "刷新", "Aktualisieren", "Actualizar", "Actualiser", "Aggiorna" } },
+            { "menu.autostart", new[] { "Запускать при входе в Windows", "Run at Windows sign-in", "登录 Windows 时启动", "Beim Windows-Start starten", "Iniciar al entrar en Windows", "Lancer à l'ouverture de Windows", "Avvia all'accesso a Windows" } },
+            { "menu.opensettings", new[] { "Открыть файл настроек", "Open the settings file", "打开设置文件", "Einstellungsdatei öffnen", "Abrir el archivo de ajustes", "Ouvrir le fichier de réglages", "Apri il file delle impostazioni" } },
+            { "menu.lang", new[] { "Язык", "Language", "语言", "Sprache", "Idioma", "Langue", "Lingua" } },
+            { "menu.system", new[] { "Как в системе", "System default", "跟随系统", "Wie Windows", "Como el sistema", "Comme le système", "Come il sistema" } },
+            { "menu.exit", new[] { "Выход", "Exit", "退出", "Beenden", "Salir", "Quitter", "Esci" } },
+            { "rate.hz", new[] { "{0} Гц", "{0} Hz", "{0} Hz", "{0} Hz", "{0} Hz", "{0} Hz", "{0} Hz" } },
+            { "rate.code", new[] { "код {0}", "code {0}", "代码 {0}", "Code {0}", "código {0}", "code {0}", "codice {0}" } },
+            { "balloon.low", new[] { "Заряд мыши: {0}%. Пора поставить на зарядку.", "Mouse battery: {0}%. Time to charge.", "鼠标电量：{0}%，该充电了。", "Maus-Akku: {0} %. Zeit zum Laden.", "Batería del ratón: {0} %. Es hora de cargar.", "Batterie de la souris : {0} %. Il est temps de charger.", "Batteria del mouse: {0}%. È ora di caricare." } },
+            { "balloon.nack", new[] { "Мышь не подтвердила: {0}", "The mouse did not confirm: {0}", "鼠标未确认：{0}", "Maus hat nicht bestätigt: {0}", "El ratón no confirmó: {0}", "La souris n'a pas confirmé : {0}", "Il mouse non ha confermato: {0}" } },
+            { "what.rate", new[] { "частота опроса {0}", "polling rate {0}", "回报率 {0}", "Abfragerate {0}", "frecuencia de sondeo {0}", "fréquence d'interrogation {0}", "frequenza di polling {0}" } },
+            { "ini.dpi", new[] { "# Ступени DPI через запятую (1–8 значений). Мышь хранит только номер ступени; таблица целиком\n# отправляется в мышь при выборе ступени и должна совпадать с веб-утилитой.",
+                                    "# DPI steps, comma-separated (1–8 values). The mouse keeps only the step number; the whole\n# table is sent to the mouse on selection and must match the EWEADN web utility.",
+                                    "# DPI 档位，用逗号分隔（1–8 个值）。鼠标只保存档位编号；选择档位时整张表会发送到鼠标，\n# 且必须与 EWEADN 网页工具中的设置一致。",
+                                    "# DPI-Stufen, durch Komma getrennt (1–8 Werte). Die Maus speichert nur die Stufennummer;\n# die ganze Tabelle wird bei Auswahl an die Maus gesendet und muss zum EWEADN-Webtool passen.",
+                                    "# Niveles de DPI separados por comas (1–8 valores). El ratón solo guarda el número de nivel;\n# la tabla completa se envía al ratón al elegir un nivel y debe coincidir con la utilidad web.",
+                                    "# Niveaux de DPI séparés par des virgules (1 à 8 valeurs). La souris ne garde que le numéro de\n# niveau ; la table entière lui est envoyée au choix d'un niveau et doit correspondre à l'utilitaire web.",
+                                    "# Livelli DPI separati da virgole (1–8 valori). Il mouse memorizza solo il numero di livello;\n# l'intera tabella viene inviata al mouse alla selezione e deve corrispondere all'utility web." } },
+            { "ini.low", new[] { "# Предупреждать, когда заряд ниже, %", "# Warn when the battery is below, %", "# 电量低于此值时提醒，%", "# Warnen, wenn der Akku unter diesem Wert liegt, %", "# Avisar cuando la batería esté por debajo, %", "# Prévenir quand la batterie est sous, %", "# Avvisa quando la batteria è sotto, %" } },
+            { "ini.lang", new[] { "# Язык интерфейса: ru, en, zh, de, es, fr, it; пусто — язык Windows", "# UI language: ru, en, zh, de, es, fr, it; empty — Windows language", "# 界面语言：ru、en、zh、de、es、fr、it；留空则跟随 Windows 语言", "# Sprache: ru, en, zh, de, es, fr, it; leer – wie Windows", "# Idioma: ru, en, zh, de, es, fr, it; vacío: el de Windows", "# Langue : ru, en, zh, de, es, fr, it ; vide : celle de Windows", "# Lingua: ru, en, zh, de, es, fr, it; vuoto: quella di Windows" } },
+        };
+
+        public static int KeyCount { get { return S.Count; } }
+        public static IEnumerable<string> Keys { get { return S.Keys; } }
+        public static int Width(string key) { string[] v; return S.TryGetValue(key, out v) ? v.Length : 0; }
+
+        public static bool IsKnown(string code) { return code != null && Array.IndexOf(Codes, code) >= 0; }
+
+        // Язык Windows; всё незнакомое — английский.
+        public static string Auto()
+        {
+            string n = CultureInfo.CurrentUICulture.TwoLetterISOLanguageName.ToLowerInvariant();
+            return IsKnown(n) ? n : "en";
+        }
+
+        public static string T(string key, params object[] args)
+        {
+            string[] v;
+            string s = S.TryGetValue(key, out v) ? v[Math.Max(0, Array.IndexOf(Codes, Code))] : key;
+            return args.Length == 0 ? s : string.Format(s, args);
+        }
+    }
+
     class MouseStatus
     {
         public int LinkStatus, Level, ReportRate, Battery, BatteryStatus, MaxReportRate, SensorType;
@@ -91,23 +166,27 @@ namespace X23Tray
         volatile bool disposed;
 
         public bool Wired { get; private set; }
+        public ushort Pid { get; private set; }
         public event Action<MouseStatus> StatusReceived;
         public event Action Lost;
 
         public static Mouse Open()
         {
-            string col3 = null, col4 = null; bool wired = false;
+            string col3 = null, col4 = null; ushort pid = 0;
+            // Подходит любая мышь EWEADN на Elan (VID 04F3) с интерфейсом mi_01 и коллекциями COL03/COL04 —
+            // по такому же признаку устройство ищет официальная веб-утилита. У X23 Pro донгл 026F, кабель 026E.
             foreach (string p in Native.HidPaths())
             {
                 string l = p.ToLowerInvariant();
-                bool dongle = l.Contains("vid_04f3&pid_026f"), cable = l.Contains("vid_04f3&pid_026e");
-                if (!(dongle || cable) || !l.Contains("&mi_01")) continue;
-                if (l.Contains("&col03")) { col3 = p; wired = cable; }
+                int at = l.IndexOf("vid_04f3&pid_");
+                if (at < 0 || !l.Contains("&mi_01")) continue;
+                if (l.Contains("&col03")) { col3 = p; pid = ParsePid(l, at + 13); }
                 else if (l.Contains("&col04")) col4 = p;
             }
             if (col3 == null || col4 == null) return null;
             var m = new Mouse();
-            m.Wired = wired;
+            m.Pid = pid;
+            m.Wired = pid == 0x026E;
             m.input = Native.CreateFile(col3, 0xC0000000, 3, IntPtr.Zero, 3, 0x40000000, IntPtr.Zero);
             m.feature = Native.CreateFile(col4, 0xC0000000, 3, IntPtr.Zero, 3, 0, IntPtr.Zero);
             if (m.input.IsInvalid || m.feature.IsInvalid) { m.Dispose(); return null; }
@@ -115,6 +194,18 @@ namespace X23Tray
             m.reader = new Thread(m.ReadLoop) { IsBackground = true, Name = "X23 reader" };
             m.reader.Start();
             return m;
+        }
+
+        static ushort ParsePid(string path, int start)
+        {
+            ushort v = 0;
+            for (int i = start; i < path.Length && i < start + 4; i++)
+            {
+                int d = path[i] >= '0' && path[i] <= '9' ? path[i] - '0' : path[i] >= 'a' && path[i] <= 'f' ? path[i] - 'a' + 10 : -1;
+                if (d < 0) break;
+                v = (ushort)(v * 16 + d);
+            }
+            return v;
         }
 
         void ReadLoop()
@@ -126,7 +217,9 @@ namespace X23Tray
                 {
                     int n = inputStream.Read(buf, 0, buf.Length);
                     if (n <= 0) break;
-                    if (buf[0] == 4 && n >= 10)
+                    // Правдоподобный статус: у чужих 04F3-устройств отчёт 4 может значить другое,
+                    // поэтому заведомо невозможные заряд и номер ступени не принимаем.
+                    if (buf[0] == 4 && n >= 10 && buf[4] <= 100 && buf[2] <= 15)
                     {
                         var s = new MouseStatus
                         {
@@ -200,6 +293,7 @@ namespace X23Tray
     {
         public int[] Dpi = { 800, 1600, 2400, 3200, 6400, 12000 };
         public int LowBattery = 15;
+        public string Lang = ""; // пусто — язык Windows
 
         static string Dir { get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "X23Tray"); } }
         public static string FilePath { get { return Path.Combine(Dir, "settings.ini"); } }
@@ -224,6 +318,7 @@ namespace X23Tray
                         if (vals.Count >= 1 && vals.Count <= 8) s.Dpi = vals.ToArray();
                     }
                     else if (k == "lowbattery" && int.TryParse(v, out d) && d >= 0 && d <= 100) s.LowBattery = d;
+                    else if (k == "lang") s.Lang = v;
                 }
             }
             catch { }
@@ -236,11 +331,12 @@ namespace X23Tray
             {
                 Directory.CreateDirectory(Dir);
                 File.WriteAllText(FilePath,
-                    "# Ступени DPI (1–8 значений, шаг 100). Мышь сообщает только номер ступени, поэтому значения хранятся здесь\n" +
-                    "# и целиком отправляются в мышь при выборе ступени из меню. Должны совпадать с выставленными в веб-настройке.\n" +
+                    L.T("ini.dpi") + "\n" +
                     "dpi=" + string.Join(",", Array.ConvertAll(Dpi, x => x.ToString())) + "\n" +
-                    "# Предупреждать, когда заряд ниже, %\n" +
-                    "lowbattery=" + LowBattery + "\n", new UTF8Encoding(false));
+                    L.T("ini.low") + "\n" +
+                    "lowbattery=" + LowBattery + "\n" +
+                    L.T("ini.lang") + "\n" +
+                    "lang=" + Lang + "\n", new UTF8Encoding(false));
             }
             catch { }
         }
@@ -262,6 +358,7 @@ namespace X23Tray
 
         public TrayApp()
         {
+            if (L.IsKnown(settings.Lang)) L.Code = settings.Lang;
             ui.CreateControl();
             tray.Visible = true;
             tray.ContextMenuStrip = new ContextMenuStrip();
@@ -303,7 +400,7 @@ namespace X23Tray
                 if (!lowWarned)
                 {
                     lowWarned = true;
-                    tray.ShowBalloonTip(5000, "X23 Pro", "Заряд мыши: " + s.Battery + "%. Пора поставить на зарядку.", ToolTipIcon.Warning);
+                    tray.ShowBalloonTip(5000, "X23", L.T("balloon.low", s.Battery), ToolTipIcon.Warning);
                 }
             }
             else if (s.Battery > settings.LowBattery + 5 || s.BatteryStatus != 0) lowWarned = false;
@@ -316,13 +413,13 @@ namespace X23Tray
         string RateText(int code)
         {
             int i = Array.IndexOf(RateCode, (byte)code);
-            return i >= 0 ? RateHz[i] + " Гц" : "код " + code;
+            return i >= 0 ? L.T("rate.hz", RateHz[i]) : L.T("rate.code", code);
         }
 
         string BatteryText()
         {
-            if (status.BatteryStatus == 1) return "заряжается";
-            if (status.BatteryStatus == 2) return "заряжена, 100%";
+            if (status.BatteryStatus == 1) return L.T("battery.charging");
+            if (status.BatteryStatus == 2) return L.T("battery.full");
             return status.Battery + "%";
         }
 
@@ -330,16 +427,16 @@ namespace X23Tray
         {
             int lvl = status.Level;
             string val = lvl >= 0 && lvl < settings.Dpi.Length ? settings.Dpi[lvl] + " DPI" : "DPI";
-            return val + " (ступень " + (lvl + 1) + ")";
+            return L.T("dpi.level", val, lvl + 1);
         }
 
         void Redraw()
         {
             string tip;
-            if (mouse == null) tip = "X23 Pro: донгл не найден";
-            else if (status == null) tip = "X23 Pro: жду ответа мыши";
-            else if (status.LinkStatus == 0) tip = "X23 Pro: мышь не на связи (спит или выключена)";
-            else tip = "X23 Pro: заряд " + BatteryText() + "\n" + CurrentDpiText() + " · " + RateText(status.ReportRate);
+            if (mouse == null) tip = L.T("tip.nodongle");
+            else if (status == null) tip = L.T("tip.wait");
+            else if (status.LinkStatus == 0) tip = L.T("tip.offline");
+            else tip = L.T("tip.status", BatteryText(), CurrentDpiText(), RateText(status.ReportRate));
             tray.Text = tip.Length > 127 ? tip.Substring(0, 127) : tip;
             SetIcon();
         }
@@ -429,54 +526,77 @@ namespace X23Tray
         void BuildMenu()
         {
             var m = tray.ContextMenuStrip; m.Items.Clear();
-            var head = new ToolStripMenuItem("EWEADN X23 Pro") { Enabled = false };
+            var head = new ToolStripMenuItem("EWEADN X23 series") { Enabled = false };
             head.Font = new Font(head.Font, FontStyle.Bold);
             m.Items.Add(head);
-            if (mouse == null) m.Items.Add(Info("Донгл не найден"));
-            else if (status == null) m.Items.Add(Info("Жду ответа мыши…"));
-            else if (!Online) m.Items.Add(Info("Мышь не на связи (спит или выключена)"));
+            if (mouse == null) m.Items.Add(Info(L.T("menu.nodongle")));
+            else if (status == null) m.Items.Add(Info(L.T("menu.wait")));
+            else if (!Online) m.Items.Add(Info(L.T("menu.offline")));
             else
             {
-                m.Items.Add(Info("Заряд: " + BatteryText()));
-                m.Items.Add(Info("Подключение: " + (status.Wired ? "кабель" : "2.4 ГГц")));
-                m.Items.Add(Info("Сейчас: " + CurrentDpiText()));
-                m.Items.Add(Info("Опрос: " + RateText(status.ReportRate)));
+                m.Items.Add(Info(L.T("menu.battery", BatteryText())));
+                m.Items.Add(Info(L.T("menu.link", status.Wired ? L.T("link.cable") : L.T("link.24"))));
+                m.Items.Add(Info(L.T("menu.now", CurrentDpiText())));
+                m.Items.Add(Info(L.T("menu.rate", RateText(status.ReportRate))));
                 m.Items.Add(new ToolStripSeparator());
                 m.Items.Add(DpiMenu());
                 m.Items.Add(RateMenu());
             }
             m.Items.Add(new ToolStripSeparator());
-            m.Items.Add(Item("Остальные настройки — веб-утилита EWEADN…", false, (s, e) => OpenWeb()));
+            m.Items.Add(Item(L.T("menu.web"), false, (s, e) => OpenWeb()));
             m.Items.Add(new ToolStripSeparator());
-            m.Items.Add(Item("Обновить", false, (s, e) => Refresh()));
-            m.Items.Add(Item("Запускать при входе в Windows", Autostart, (s, e) => Autostart = !Autostart));
-            m.Items.Add(Item("Открыть файл настроек", false, (s, e) => OpenSettings()));
-            m.Items.Add(Item("Выход", false, (s, e) => ExitThread()));
+            m.Items.Add(Item(L.T("menu.refresh"), false, (s, e) => Refresh()));
+            m.Items.Add(Item(L.T("menu.autostart"), Autostart, (s, e) => Autostart = !Autostart));
+            m.Items.Add(Item(L.T("menu.opensettings"), false, (s, e) => OpenSettings()));
+            m.Items.Add(LangMenu());
+            m.Items.Add(Item(L.T("menu.exit"), false, (s, e) => ExitThread()));
+        }
+
+        ToolStripMenuItem LangMenu()
+        {
+            var lang = new ToolStripMenuItem(L.T("menu.lang"));
+            for (int i = 0; i < L.Codes.Length; i++)
+            {
+                string code = L.Codes[i];
+                lang.DropDownItems.Add(Item(L.Names[i], settings.Lang == code, (s, e) => SetLanguage(code)));
+            }
+            lang.DropDownItems.Add(new ToolStripSeparator());
+            lang.DropDownItems.Add(Item(L.T("menu.system"), settings.Lang == "", (s, e) => SetLanguage("")));
+            return lang;
+        }
+
+        // Пустой код — снова язык Windows.
+        void SetLanguage(string code)
+        {
+            L.Code = L.IsKnown(code) ? code : L.Auto();
+            settings.Lang = code;
+            settings.Save();
+            Redraw();
         }
 
         ToolStripMenuItem DpiMenu()
         {
-            var dpi = new ToolStripMenuItem("Ступень DPI");
+            var dpi = new ToolStripMenuItem(L.T("menu.dpi"));
             for (int i = 0; i < settings.Dpi.Length; i++)
             {
                 int idx = i;
                 dpi.DropDownItems.Add(Item((i + 1) + ":  " + settings.Dpi[i] + " DPI", status.Level == i, (s, e) => SetDpiLevel(idx)));
             }
             dpi.DropDownItems.Add(new ToolStripSeparator());
-            dpi.DropDownItems.Add(Item("Изменить таблицу DPI…", false, (s, e) => OpenSettings()));
+            dpi.DropDownItems.Add(Item(L.T("menu.dpiedit"), false, (s, e) => OpenSettings()));
             return dpi;
         }
 
         ToolStripMenuItem RateMenu()
         {
-            var rate = new ToolStripMenuItem("Частота опроса");
+            var rate = new ToolStripMenuItem(L.T("menu.ratemenu"));
             int maxIdx;
             switch (status.MaxReportRate) { case 8: maxIdx = 6; break; case 4: maxIdx = 5; break; case 2: maxIdx = 4; break; case 49: maxIdx = 1; break; default: maxIdx = 3; break; }
             for (int i = 0; i <= maxIdx; i++)
             {
                 byte code = RateCode[i];
-                rate.DropDownItems.Add(Item(RateHz[i] + " Гц", status.ReportRate == code,
-                    (s, e) => Run("частота опроса " + RateText(code), () => mouse.Send(4, new byte[] { code }, 0), null)));
+                rate.DropDownItems.Add(Item(L.T("rate.hz", RateHz[i]), status.ReportRate == code,
+                    (s, e) => Run(L.T("what.rate", RateText(code)), () => mouse.Send(4, new byte[] { code }, 0), null)));
             }
             return rate;
         }
@@ -492,7 +612,7 @@ namespace X23Tray
                 ui.BeginInvoke(new Action(() =>
                 {
                     if (ok && onSuccess != null) { onSuccess(); settings.Save(); }
-                    if (!ok) tray.ShowBalloonTip(4000, "X23 Pro", "Мышь не подтвердила: " + what, ToolTipIcon.Error);
+                    if (!ok) tray.ShowBalloonTip(4000, "X23", L.T("balloon.nack", what), ToolTipIcon.Error);
                     Refresh();
                 }));
             });
@@ -525,10 +645,14 @@ namespace X23Tray
         }
 
         // Официальная веб-утилита (Chrome или Edge): кнопки, подсветка, сон, датчик, LOD, макросы.
-        const string WebUrl = "https://hub.eweadn.cn/ydx/web/index.html#/device?productId=623&vendorId=1267&productName=X23+Pro+Receiver";
-        static void OpenWeb()
+        // Для X23 Pro открываем сразу страницу устройства, для остальных моделей — общий вход E-HUB.
+        void OpenWeb()
         {
-            try { System.Diagnostics.Process.Start(WebUrl); } catch { }
+            ushort pid = mouse != null ? mouse.Pid : (ushort)0x026F;
+            string url = pid == 0x026F || pid == 0x026E
+                ? "https://hub.eweadn.cn/ydx/web/index.html#/device?productId=" + pid + "&vendorId=1267&productName=X23+Pro+Receiver"
+                : "https://hub.eweadn.cn/";
+            try { System.Diagnostics.Process.Start(url); } catch { }
         }
 
         void OpenSettings()
@@ -537,7 +661,12 @@ namespace X23Tray
             var p = System.Diagnostics.Process.Start("notepad.exe", "\"" + Settings.FilePath + "\"");
             if (p == null) return;
             p.EnableRaisingEvents = true;
-            p.Exited += (s, e) => ui.BeginInvoke(new Action(() => { settings = Settings.Load(); Redraw(); }));
+            p.Exited += (s, e) => ui.BeginInvoke(new Action(() =>
+            {
+                settings = Settings.Load();
+                L.Code = L.IsKnown(settings.Lang) ? settings.Lang : L.Auto();
+                Redraw();
+            }));
         }
 
         const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
@@ -570,7 +699,9 @@ namespace X23Tray
         [STAThread]
         static void Main(string[] args)
         {
+            L.Code = L.Auto();
             if (args.Length > 0 && args[0] == "--status") { PrintStatus(args); return; }
+            if (args.Length > 0 && args[0] == "--test") { SelfTest(); return; }
             if (args.Length > 1 && args[0] == "--render") { RenderSamples(args[1]); return; }
             bool created;
             using (var mtx = new Mutex(true, "X23Tray-single-instance", out created))
@@ -580,6 +711,22 @@ namespace X23Tray
                 Application.SetCompatibleTextRenderingDefault(false);
                 Application.Run(new TrayApp());
             }
+        }
+
+        // Проверка таблицы переводов: X23Status.exe --test
+        static void SelfTest()
+        {
+            int bad = 0;
+            foreach (string code in L.Codes)
+            {
+                L.Code = code;
+                foreach (string key in L.Keys)
+                {
+                    if (L.Width(key) != L.Codes.Length) { Console.WriteLine(code + " " + key + ": " + L.Width(key) + " of " + L.Codes.Length + " columns"); bad++; continue; }
+                    if (L.T(key, 1, 2, 3) == key) { Console.WriteLine(code + " " + key + ": missing"); bad++; }
+                }
+            }
+            Console.WriteLine(bad == 0 ? "OK: " + L.KeyCount + " keys x " + L.Codes.Length + " languages" : bad + " problems");
         }
 
         static void RenderSamples(string dir)
@@ -604,6 +751,7 @@ namespace X23Tray
         {
             var m = Mouse.Open();
             if (m == null) { Console.WriteLine("device not found"); return; }
+            Console.WriteLine("pid=0x" + m.Pid.ToString("x4"));
             var done = new ManualResetEvent(false);
             m.StatusReceived += s =>
             {
