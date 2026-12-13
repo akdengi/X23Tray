@@ -441,7 +441,11 @@ namespace X23Tray
             SetIcon();
         }
 
-        // Значок: заряд числом; фон заполняется снизу пропорционально заряду, цвет — по уровню.
+        // Значок: силуэт мыши и под ним батарейка — заливка слева направо по заряду, цвет по уровню;
+        // ⚡ — заряжается; всё серое — мышь спит, не на связи или донгл не найден. Число — в подсказке и меню.
+        public static readonly Color Green = Color.FromArgb(35, 170, 70), Orange = Color.FromArgb(235, 150, 20),
+            Red = Color.FromArgb(225, 45, 35), Gray = Color.FromArgb(140, 140, 140);
+
         void SetIcon()
         {
             Size sz = SystemInformation.SmallIconSize;
@@ -451,17 +455,16 @@ namespace X23Tray
             {
                 g.SmoothingMode = SmoothingMode.AntiAlias;
                 g.Clear(Color.Transparent);
-                Color fill; string text; float level;
-                if (mouse == null || status == null || status.LinkStatus == 0) { fill = Color.FromArgb(130, 130, 130); text = "–"; level = 1f; }
-                else if (status.BatteryStatus == 1) { fill = Color.FromArgb(30, 120, 220); text = "⚡"; level = 1f; }
-                else
+                Color fill = Gray; float level = 0f; bool charging = false, offline = !Online;
+                if (!offline)
                 {
+                    charging = status.BatteryStatus == 1;
                     int b = status.BatteryStatus == 2 ? 100 : Math.Max(0, Math.Min(100, status.Battery));
-                    fill = b <= settings.LowBattery ? Color.FromArgb(215, 45, 35) : b <= 40 ? Color.FromArgb(225, 145, 15) : Color.FromArgb(35, 150, 65);
-                    text = b.ToString();
+                    if (charging && b == 0) b = 100;                       // заряд во время зарядки неизвестен
+                    fill = b <= settings.LowBattery ? Red : b <= 40 ? Orange : Green;
                     level = Math.Max(0.12f, b / 100f);
                 }
-                Draw(g, w, h, fill, text, level);
+                Draw(g, w, h, fill, level, charging, offline);
                 IntPtr hIcon = bmp.GetHicon();
                 var old = tray.Icon;
                 tray.Icon = Icon.FromHandle(hIcon);
@@ -471,39 +474,58 @@ namespace X23Tray
             }
         }
 
-        public static void Draw(Graphics g, int w, int h, Color fill, string text, float level)
+        // Рисуется на сетке 32×32 и масштабируется под настоящий размер значка (16, 20, 24, 32…).
+        public static void Draw(Graphics g, int w, int h, Color fill, float level, bool charging, bool offline)
         {
-            var rect = new RectangleF(0.5f, 0.5f, w - 1, h - 1);
-            using (var path = RoundRect(rect, w / 5f))
+            float u = Math.Min(w, h) / 32f;
+            g.TranslateTransform((w - 32 * u) / 2f, (h - 32 * u) / 2f);
+            var outline = Color.FromArgb(235, 20, 20, 20);
+            var shell = offline ? Color.FromArgb(150, 150, 150) : Color.FromArgb(245, 245, 245);
+            var detail = offline ? Color.FromArgb(90, 90, 90) : Color.FromArgb(50, 55, 65);
+
+            // Мышь: светлый корпус-капсула, разрез между кнопками и колёсико.
+            var body = new RectangleF(8 * u, 0.8f * u, 16 * u, 19.6f * u);
+            using (var path = RoundRect(body, 7.8f * u))
             {
-                using (var track = new SolidBrush(Color.FromArgb(235, 45, 45, 45))) g.FillPath(track, path);
-                var clip = g.Clip;
-                g.SetClip(path);
-                float top = rect.Bottom - rect.Height * level;
-                using (var br = new SolidBrush(fill)) g.FillRectangle(br, rect.X, top, rect.Width, rect.Bottom - top);
-                g.Clip = clip;
+                using (var br = new SolidBrush(shell)) g.FillPath(br, path);
+                using (var pen = new Pen(outline, Math.Max(1f, 1.4f * u))) g.DrawPath(pen, path);
             }
-            using (var tp = new GraphicsPath())
-            using (var fam = new FontFamily("Segoe UI"))
-            using (var sf = StringFormat.GenericTypographic)
+            using (var pen = new Pen(detail, Math.Max(1f, 1.3f * u)))
+                g.DrawLine(pen, 16 * u, body.Y + 0.6f * u, 16 * u, 9 * u);
+            using (var path = RoundRect(new RectangleF(14.4f * u, 3.4f * u, 3.2f * u, 5 * u), 1.6f * u))
+            using (var br = new SolidBrush(detail)) g.FillPath(br, path);
+
+            // Батарейка: корпус с «пипкой» справа, заливка слева направо.
+            var bat = new RectangleF(3 * u, 21.8f * u, 23 * u, 9 * u);
+            var nub = new RectangleF(bat.Right, bat.Y + 2.5f * u, 2.5f * u, 4 * u);
+            using (var br = new SolidBrush(outline)) g.FillRectangle(br, nub);
+            using (var path = RoundRect(bat, 2 * u))
             {
-                // Рисуем крупно, затем вписываем: высота цифр — 70% значка, по ширине сжимаем, если не влезает («100»).
-                tp.AddString(text, fam, (int)FontStyle.Bold, 100f, new PointF(0, 0), sf);
-                RectangleF tb = tp.GetBounds();
-                float sy = h * 0.70f / tb.Height;
-                float sx = Math.Min(sy, (w - 1.5f) / tb.Width);
-                if (!char.IsDigit(text[0])) sy = sx = Math.Min(h * 0.70f / tb.Height, w * 0.55f / tb.Width); // знаки — без растяжения
-                using (var m = new Matrix())
+                using (var br = new SolidBrush(Color.FromArgb(245, 35, 35, 35))) g.FillPath(br, path);
+                if (level > 0)
                 {
-                    m.Translate(w / 2f, h / 2f);
-                    m.Scale(sx, sy);
-                    m.Translate(-(tb.X + tb.Width / 2f), -(tb.Y + tb.Height / 2f));
-                    tp.Transform(m);
+                    var inner = RectangleF.Inflate(bat, -1.6f * u, -1.6f * u);
+                    using (var br = new SolidBrush(fill)) g.FillRectangle(br, inner.X, inner.Y, inner.Width * level, inner.Height);
                 }
-                using (var pen = new Pen(Color.FromArgb(200, 0, 0, 0), Math.Max(1.5f, h / 10f)) { LineJoin = LineJoin.Round })
-                    g.DrawPath(pen, tp);
-                g.FillPath(Brushes.White, tp);
+                using (var pen = new Pen(offline ? Color.FromArgb(150, 150, 150) : Color.FromArgb(235, 235, 235), Math.Max(1f, 1.3f * u)))
+                    g.DrawPath(pen, path);
             }
+
+            // Зарядка: крупная молния поверх батарейки, с тёмной обводкой — видна и на 16 px.
+            if (charging)
+            {
+                float cx = bat.X + bat.Width / 2f, top = 18.5f * u, bot = 32 * u;
+                var bolt = new GraphicsPath();
+                bolt.AddPolygon(new[] {
+                    new PointF(cx + 2.2f * u, top), new PointF(cx - 4.2f * u, 26 * u), new PointF(cx - 0.2f * u, 26 * u),
+                    new PointF(cx - 2.2f * u, bot), new PointF(cx + 4.2f * u, 24.4f * u), new PointF(cx + 0.2f * u, 24.4f * u) });
+                using (bolt)
+                {
+                    using (var pen = new Pen(outline, Math.Max(1.2f, 1.8f * u)) { LineJoin = LineJoin.Round }) g.DrawPath(pen, bolt);
+                    using (var br = new SolidBrush(Color.FromArgb(255, 225, 40))) g.FillPath(br, bolt);
+                }
+            }
+            g.ResetTransform();
         }
 
         static GraphicsPath RoundRect(RectangleF r, float rad)
@@ -731,17 +753,19 @@ namespace X23Tray
 
         static void RenderSamples(string dir)
         {
+            // имя, цвет, заряд, заряжается, не на связи
             var cases = new object[][] {
-                new object[] { "100", Color.FromArgb(35, 150, 65), "100", 1f }, new object[] { "64", Color.FromArgb(35, 150, 65), "64", 0.64f },
-                new object[] { "33", Color.FromArgb(225, 145, 15), "33", 0.33f }, new object[] { "9", Color.FromArgb(215, 45, 35), "9", 0.12f },
-                new object[] { "chg", Color.FromArgb(30, 120, 220), "⚡", 1f }, new object[] { "off", Color.FromArgb(130, 130, 130), "–", 1f } };
+                new object[] { "100", TrayApp.Green, 1f, false, false }, new object[] { "64", TrayApp.Green, 0.64f, false, false },
+                new object[] { "33", TrayApp.Orange, 0.33f, false, false }, new object[] { "9", TrayApp.Red, 0.12f, false, false },
+                new object[] { "chg", TrayApp.Green, 0.7f, true, false }, new object[] { "off", TrayApp.Gray, 0f, false, true } };
+            Directory.CreateDirectory(dir);
             foreach (int size in new[] { 16, 20, 24, 32 })
                 foreach (var c in cases)
                     using (var bmp = new Bitmap(size, size))
                     using (var g = Graphics.FromImage(bmp))
                     {
                         g.SmoothingMode = SmoothingMode.AntiAlias;
-                        TrayApp.Draw(g, size, size, (Color)c[1], (string)c[2], (float)c[3]);
+                        TrayApp.Draw(g, size, size, (Color)c[1], (float)c[2], (bool)c[3], (bool)c[4]);
                         bmp.Save(Path.Combine(dir, size + "_" + c[0] + ".png"));
                     }
         }

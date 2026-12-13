@@ -9,18 +9,23 @@ A Windows tray icon with the battery level of an EWEADN X23 Pro mouse (2.4 GHz d
 cable), plus a menu for the DPI step and polling rate. One C# file, built with the compiler
 that ships with Windows — nothing to install.
 
-![Icons: 100%, 64%, 33%, 9%, charging, offline](icons/32_100.png) ![64%](icons/32_64.png)
-![33%](icons/32_33.png) ![9%](icons/32_9.png) ![charging](icons/32_chg.png) ![offline](icons/32_off.png)
+Icons at 32 px and at the real 16 px tray size: 100%, 64%, 33%, 9%, charging, offline.
+
+![100%](icons/32_100.png) ![64%](icons/32_64.png) ![33%](icons/32_33.png) ![9%](icons/32_9.png) ![charging](icons/32_chg.png) ![offline](icons/32_off.png)
+
+![100%](icons/16_100.png) ![64%](icons/16_64.png) ![33%](icons/16_33.png) ![9%](icons/16_9.png) ![charging](icons/16_chg.png) ![offline](icons/16_off.png)
 
 ## What it shows
 
-- Battery as a number in the icon; the fill grows from the bottom with the charge, the colour
-  follows the level (green, orange up to 40%, red at the threshold from the settings). ⚡ while
-  charging; "–" when the dongle is missing or the mouse sleeps or is switched off.
+- The icon is a mouse with a small battery under it, so it is easy to tell apart from other
+  tray icons. The battery fills from left to right with the charge, the colour follows the level
+  (green, orange up to 40%, red at the threshold from the settings). ⚡ while charging; all grey
+  when the dongle is missing or the mouse sleeps or is switched off. The exact percentage is in
+  the tooltip and the menu.
 - Tooltip with battery, current DPI step and polling rate.
 - A balloon warning on low battery (once per discharge).
 - Refreshes every 30 seconds, on a left click and from the menu. If the mouse disappears the
-  icon falls back to "–" and recovers when the mouse is back.
+  icon turns grey and recovers when the mouse is back.
 
 ## Menu
 
@@ -89,7 +94,7 @@ sent to the mouse as a whole whenever a step is picked. It must match the EWEADN
 X23Status.exe --status                 :: mouse state in one line
 X23Status.exe --status --rate 1        :: state and switch to rate code 1 (1000 Hz)
 X23Status.exe --test                   :: check the translation table
-X23Tray.exe --render C:\temp\icons     :: draw the 16/20/24/32 px icons for review
+X23Tray.exe --render C:\temp\icons     :: draw the 16/20/24/32 px icons for review (creates the folder)
 ```
 
 ## How it works
