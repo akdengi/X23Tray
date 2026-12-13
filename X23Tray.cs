@@ -122,6 +122,19 @@ namespace X23Tray
                                     "# Niveles de DPI separados por comas (1–8 valores). El ratón solo guarda el número de nivel;\n# la tabla completa se envía al ratón al elegir un nivel y debe coincidir con la utilidad web.",
                                     "# Niveaux de DPI séparés par des virgules (1 à 8 valeurs). La souris ne garde que le numéro de\n# niveau ; la table entière lui est envoyée au choix d'un niveau et doit correspondre à l'utilitaire web.",
                                     "# Livelli DPI separati da virgole (1–8 valori). Il mouse memorizza solo il numero di livello;\n# l'intera tabella viene inviata al mouse alla selezione e deve corrispondere all'utility web." } },
+            { "menu.updates", new[] { "Обновления", "Updates", "更新", "Updates", "Actualizaciones", "Mises à jour", "Aggiornamenti" } },
+            { "menu.checknow", new[] { "Проверить сейчас", "Check now", "立即检查", "Jetzt prüfen", "Comprobar ahora", "Vérifier maintenant", "Controlla ora" } },
+            { "menu.autoupdate", new[] { "Проверять автоматически", "Check automatically", "自动检查", "Automatisch prüfen", "Comprobar automáticamente", "Vérifier automatiquement", "Controlla automaticamente" } },
+            { "menu.version", new[] { "Установлена версия {0}", "Installed version {0}", "当前版本 {0}", "Installierte Version {0}", "Versión instalada {0}", "Version installée {0}", "Versione installata {0}" } },
+            { "menu.releases", new[] { "Страница выпусков…", "Releases page…", "发布页面…", "Release-Seite…", "Página de versiones…", "Page des versions…", "Pagina delle versioni…" } },
+            { "menu.install", new[] { "Установить версию {0}", "Install version {0}", "安装版本 {0}", "Version {0} installieren", "Instalar la versión {0}", "Installer la version {0}", "Installa la versione {0}" } },
+            { "balloon.update", new[] { "Вышла версия {0}. Нажмите, чтобы установить.", "Version {0} is out. Click to install.", "新版本 {0} 已发布，点击安装。", "Version {0} ist erschienen. Zum Installieren klicken.", "Ya está disponible la versión {0}. Haz clic para instalarla.", "La version {0} est disponible. Cliquez pour l'installer.", "È disponibile la versione {0}. Fai clic per installarla." } },
+            { "balloon.latest", new[] { "У вас последняя версия ({0}).", "You have the latest version ({0}).", "已是最新版本（{0}）。", "Sie haben die neueste Version ({0}).", "Tienes la última versión ({0}).", "Vous avez la dernière version ({0}).", "Hai l'ultima versione ({0})." } },
+            { "balloon.checkfail", new[] { "Не удалось проверить обновления: нет связи с GitHub.", "Could not check for updates: GitHub is unreachable.", "无法检查更新：无法连接 GitHub。", "Update-Prüfung fehlgeschlagen: GitHub nicht erreichbar.", "No se pudieron buscar actualizaciones: GitHub no responde.", "Impossible de vérifier les mises à jour : GitHub injoignable.", "Impossibile controllare gli aggiornamenti: GitHub non raggiungibile." } },
+            { "balloon.downloading", new[] { "Скачиваю версию {0}…", "Downloading version {0}…", "正在下载版本 {0}…", "Lade Version {0} herunter…", "Descargando la versión {0}…", "Téléchargement de la version {0}…", "Download della versione {0}…" } },
+            { "balloon.installfail", new[] { "Не удалось установить обновление ({0}). Открываю страницу выпуска.", "Could not install the update ({0}). Opening the release page.", "无法安装更新（{0}），正在打开发布页面。", "Update konnte nicht installiert werden ({0}). Die Release-Seite wird geöffnet.", "No se pudo instalar la actualización ({0}). Abriendo la página de la versión.", "Impossible d'installer la mise à jour ({0}). Ouverture de la page de la version.", "Impossibile installare l'aggiornamento ({0}). Apro la pagina della versione." } },
+            { "balloon.updated", new[] { "X23Tray обновлён до версии {0}.", "X23Tray updated to version {0}.", "X23Tray 已更新到版本 {0}。", "X23Tray wurde auf Version {0} aktualisiert.", "X23Tray se actualizó a la versión {0}.", "X23Tray a été mis à jour vers la version {0}.", "X23Tray è stato aggiornato alla versione {0}." } },
+            { "ini.updates", new[] { "# Проверять обновления на GitHub раз в 6 часов: 1 — да, 0 — нет", "# Check GitHub for updates every 6 hours: 1 — yes, 0 — no", "# 每 6 小时在 GitHub 检查更新：1 — 是，0 — 否", "# Alle 6 Stunden auf GitHub nach Updates suchen: 1 – ja, 0 – nein", "# Buscar actualizaciones en GitHub cada 6 horas: 1 = sí, 0 = no", "# Chercher des mises à jour sur GitHub toutes les 6 heures : 1 = oui, 0 = non", "# Cerca aggiornamenti su GitHub ogni 6 ore: 1 = sì, 0 = no" } },
             { "ini.low", new[] { "# Предупреждать, когда заряд ниже, %", "# Warn when the battery is below, %", "# 电量低于此值时提醒，%", "# Warnen, wenn der Akku unter diesem Wert liegt, %", "# Avisar cuando la batería esté por debajo, %", "# Prévenir quand la batterie est sous, %", "# Avvisa quando la batteria è sotto, %" } },
             { "ini.lang", new[] { "# Язык интерфейса: ru, en, zh, de, es, fr, it; пусто — язык Windows", "# UI language: ru, en, zh, de, es, fr, it; empty — Windows language", "# 界面语言：ru、en、zh、de、es、fr、it；留空则跟随 Windows 语言", "# Sprache: ru, en, zh, de, es, fr, it; leer – wie Windows", "# Idioma: ru, en, zh, de, es, fr, it; vacío: el de Windows", "# Langue : ru, en, zh, de, es, fr, it ; vide : celle de Windows", "# Lingua: ru, en, zh, de, es, fr, it; vuoto: quella di Windows" } },
         };
@@ -288,12 +301,103 @@ namespace X23Tray
         }
     }
 
+    // Обновление с GitHub: последний выпуск akdengi/X23Tray, файл X23Tray.exe из него.
+    // Скачанный файл проверяется (SHA-256 из GitHub, имя и версия сборки), затем подменяет работающий exe:
+    // старый переименовывается в .old (Windows это разрешает), новый встаёт на его место и запускается с --updated.
+    class Release { public Version Version; public string Page, ExeUrl, Sha256; }
+
+    static class Updater
+    {
+        const string Repo = "akdengi/X23Tray", AssetName = "X23Tray.exe";
+        public const string ReleasesPage = "https://github.com/" + Repo + "/releases/latest";
+
+        public static Version Current { get { return Norm(System.Reflection.Assembly.GetExecutingAssembly().GetName().Version); } }
+
+        static Version Norm(Version v) { return new Version(v.Major, v.Minor, Math.Max(0, v.Build)); }
+
+        class Web : System.Net.WebClient
+        {
+            protected override System.Net.WebRequest GetWebRequest(Uri address)
+            {
+                var r = base.GetWebRequest(address);
+                r.Timeout = 30000;
+                return r;
+            }
+        }
+
+        static Web Client()
+        {
+            System.Net.ServicePointManager.SecurityProtocol |= System.Net.SecurityProtocolType.Tls12;
+            var c = new Web();
+            c.Headers[System.Net.HttpRequestHeader.UserAgent] = "X23Tray/" + Current;
+            c.Headers[System.Net.HttpRequestHeader.Accept] = "application/vnd.github+json";
+            return c;
+        }
+
+        // Последний выпуск (без черновиков и пре-релизов). Исключение — если GitHub недоступен или ответ странный.
+        public static Release Latest()
+        {
+            string json;
+            using (var c = Client()) json = c.DownloadString("https://api.github.com/repos/" + Repo + "/releases/latest");
+            var root = (Dictionary<string, object>)new System.Web.Script.Serialization.JavaScriptSerializer().DeserializeObject(json);
+            Version v;
+            if (!Version.TryParse(((string)root["tag_name"]).TrimStart('v', 'V'), out v)) throw new FormatException("tag");
+            var r = new Release { Version = Norm(v), Page = (string)root["html_url"] };
+            foreach (object o in (object[])root["assets"])
+            {
+                var a = (Dictionary<string, object>)o;
+                if ((string)a["name"] != AssetName) continue;
+                r.ExeUrl = (string)a["browser_download_url"];
+                object d;
+                if (a.TryGetValue("digest", out d) && d is string && ((string)d).StartsWith("sha256:")) r.Sha256 = ((string)d).Substring(7).ToLowerInvariant();
+            }
+            return r;
+        }
+
+        public static bool IsNewer(Release r) { return r != null && r.ExeUrl != null && r.Version > Current; }
+
+        // Скачивает и проверяет выпуск, затем ставит его на место exe. Бросает исключение, если что-то не так;
+        // при ошибке после переименования возвращает старый файл на место.
+        public static void Install(Release r, string exe)
+        {
+            string tmp = exe + ".new", old = exe + ".old";
+            try
+            {
+                using (var c = Client()) { c.Headers[System.Net.HttpRequestHeader.Accept] = "application/octet-stream"; c.DownloadFile(r.ExeUrl, tmp); }
+                if (r.Sha256 != null)
+                    using (var sha = System.Security.Cryptography.SHA256.Create())
+                    using (var f = File.OpenRead(tmp))
+                        if (BitConverter.ToString(sha.ComputeHash(f)).Replace("-", "").ToLowerInvariant() != r.Sha256) throw new InvalidDataException("SHA-256");
+                var name = System.Reflection.AssemblyName.GetAssemblyName(tmp);
+                if (name.Name != "X23Tray" || Norm(name.Version) != r.Version) throw new InvalidDataException("assembly " + name.Name + " " + name.Version);
+                if (File.Exists(old)) File.Delete(old);
+                File.Move(exe, old);
+                try { File.Move(tmp, exe); }
+                catch { File.Move(old, exe); throw; }
+            }
+            finally { try { if (File.Exists(tmp)) File.Delete(tmp); } catch { } }
+        }
+
+        // Новая версия убирает за собой X23Tray.exe.old, когда старый процесс завершится.
+        public static void CleanupOld(string exe)
+        {
+            ThreadPool.QueueUserWorkItem(_ =>
+            {
+                for (int i = 0; i < 20 && File.Exists(exe + ".old"); i++)
+                {
+                    try { File.Delete(exe + ".old"); } catch { Thread.Sleep(500); }
+                }
+            });
+        }
+    }
+
     // Таблица DPI: мышь сообщает только номер ступени, поэтому значения хранятся здесь.
     class Settings
     {
         public int[] Dpi = { 800, 1600, 2400, 3200, 6400, 12000 };
         public int LowBattery = 15;
         public string Lang = ""; // пусто — язык Windows
+        public bool AutoUpdate = true;
 
         static string Dir { get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "X23Tray"); } }
         public static string FilePath { get { return Path.Combine(Dir, "settings.ini"); } }
@@ -319,6 +423,7 @@ namespace X23Tray
                     }
                     else if (k == "lowbattery" && int.TryParse(v, out d) && d >= 0 && d <= 100) s.LowBattery = d;
                     else if (k == "lang") s.Lang = v;
+                    else if (k == "updates") s.AutoUpdate = v != "0";
                 }
             }
             catch { }
@@ -336,7 +441,9 @@ namespace X23Tray
                     L.T("ini.low") + "\n" +
                     "lowbattery=" + LowBattery + "\n" +
                     L.T("ini.lang") + "\n" +
-                    "lang=" + Lang + "\n", new UTF8Encoding(false));
+                    "lang=" + Lang + "\n" +
+                    L.T("ini.updates") + "\n" +
+                    "updates=" + (AutoUpdate ? 1 : 0) + "\n", new UTF8Encoding(false));
             }
             catch { }
         }
@@ -353,10 +460,16 @@ namespace X23Tray
         bool lowWarned;
         IntPtr iconHandle = IntPtr.Zero;
 
+        readonly System.Windows.Forms.Timer updTimer = new System.Windows.Forms.Timer();
+        Release update;                 // найденная более новая версия
+        Version notified;               // о какой версии уже напомнили в этом сеансе
+        bool checking, installing, balloonIsUpdate;
+        static readonly bool CanUpdate = System.Reflection.Assembly.GetExecutingAssembly().GetName().Name == "X23Tray"; // не X23Status.exe
+
         static readonly int[] RateHz = { 125, 250, 500, 1000, 2000, 4000, 8000 };
         static readonly byte[] RateCode = { 8, 4, 2, 1, 17, 18, 20 };
 
-        public TrayApp()
+        public TrayApp(bool justUpdated)
         {
             if (L.IsKnown(settings.Lang)) L.Code = settings.Lang;
             ui.CreateControl();
@@ -367,8 +480,70 @@ namespace X23Tray
             poll.Interval = 30000;
             poll.Tick += (s, e) => Refresh();
             poll.Start();
+            tray.BalloonTipClicked += (s, e) => { if (balloonIsUpdate) InstallUpdate(); };
+            // Первая проверка через минуту после запуска, дальше — раз в 6 часов.
+            updTimer.Interval = justUpdated ? 6 * 3600 * 1000 : 60000;
+            updTimer.Tick += (s, e) => { updTimer.Interval = 6 * 3600 * 1000; if (settings.AutoUpdate) CheckUpdate(false); };
+            if (CanUpdate) updTimer.Start();
             Redraw();
             Refresh();
+            if (justUpdated) Balloon(L.T("balloon.updated", Updater.Current), ToolTipIcon.Info, false);
+        }
+
+        void Balloon(string text, ToolTipIcon icon, bool isUpdate)
+        {
+            balloonIsUpdate = isUpdate;
+            tray.ShowBalloonTip(isUpdate ? 15000 : 5000, "X23Tray", text, icon);
+        }
+
+        void CheckUpdate(bool manual)
+        {
+            if (!CanUpdate || checking || installing) return;
+            checking = true;
+            ThreadPool.QueueUserWorkItem(_ =>
+            {
+                Release r = null;
+                try { r = Updater.Latest(); } catch { }
+                ui.BeginInvoke(new Action(() =>
+                {
+                    checking = false;
+                    if (r == null) { if (manual) Balloon(L.T("balloon.checkfail"), ToolTipIcon.Warning, false); return; }
+                    update = Updater.IsNewer(r) ? r : null;
+                    if (update == null) { if (manual) Balloon(L.T("balloon.latest", Updater.Current), ToolTipIcon.Info, false); return; }
+                    if (manual || notified != update.Version)
+                    {
+                        notified = update.Version;
+                        Balloon(L.T("balloon.update", update.Version), ToolTipIcon.Info, true);
+                    }
+                }));
+            });
+        }
+
+        void InstallUpdate()
+        {
+            if (update == null || installing) return;
+            installing = true;
+            var r = update;
+            string exe = Application.ExecutablePath;
+            Balloon(L.T("balloon.downloading", r.Version), ToolTipIcon.Info, false);
+            ThreadPool.QueueUserWorkItem(_ =>
+            {
+                string error = null;
+                try { Updater.Install(r, exe); } catch (Exception e) { error = e.Message; }
+                ui.BeginInvoke(new Action(() =>
+                {
+                    if (error == null)
+                    {
+                        // Новый процесс дождётся, пока этот отпустит мьютекс единственного экземпляра.
+                        try { System.Diagnostics.Process.Start(exe, "--updated"); } catch { }
+                        ExitThread();
+                        return;
+                    }
+                    installing = false;
+                    Balloon(L.T("balloon.installfail", error.Length > 80 ? error.Substring(0, 80) : error), ToolTipIcon.Error, false);
+                    try { System.Diagnostics.Process.Start(r.Page ?? Updater.ReleasesPage); } catch { }
+                }));
+            });
         }
 
         void Refresh()
@@ -551,6 +726,12 @@ namespace X23Tray
             var head = new ToolStripMenuItem("EWEADN X23 series") { Enabled = false };
             head.Font = new Font(head.Font, FontStyle.Bold);
             m.Items.Add(head);
+            if (update != null && !installing)
+            {
+                var inst = Item(L.T("menu.install", update.Version), false, (s, e) => InstallUpdate());
+                inst.Font = new Font(inst.Font, FontStyle.Bold);
+                m.Items.Add(inst);
+            }
             if (mouse == null) m.Items.Add(Info(L.T("menu.nodongle")));
             else if (status == null) m.Items.Add(Info(L.T("menu.wait")));
             else if (!Online) m.Items.Add(Info(L.T("menu.offline")));
@@ -571,6 +752,7 @@ namespace X23Tray
             m.Items.Add(Item(L.T("menu.autostart"), Autostart, (s, e) => Autostart = !Autostart));
             m.Items.Add(Item(L.T("menu.opensettings"), false, (s, e) => OpenSettings()));
             m.Items.Add(LangMenu());
+            if (CanUpdate) m.Items.Add(UpdatesMenu());
             m.Items.Add(Item(L.T("menu.exit"), false, (s, e) => ExitThread()));
         }
 
@@ -585,6 +767,17 @@ namespace X23Tray
             lang.DropDownItems.Add(new ToolStripSeparator());
             lang.DropDownItems.Add(Item(L.T("menu.system"), settings.Lang == "", (s, e) => SetLanguage("")));
             return lang;
+        }
+
+        ToolStripMenuItem UpdatesMenu()
+        {
+            var upd = new ToolStripMenuItem(L.T("menu.updates"));
+            upd.DropDownItems.Add(Info(L.T("menu.version", Updater.Current)));
+            upd.DropDownItems.Add(Item(L.T("menu.checknow"), false, (s, e) => CheckUpdate(true)));
+            upd.DropDownItems.Add(Item(L.T("menu.autoupdate"), settings.AutoUpdate, (s, e) => { settings.AutoUpdate = !settings.AutoUpdate; settings.Save(); }));
+            upd.DropDownItems.Add(new ToolStripSeparator());
+            upd.DropDownItems.Add(Item(L.T("menu.releases"), false, (s, e) => { try { System.Diagnostics.Process.Start(Updater.ReleasesPage); } catch { } }));
+            return upd;
         }
 
         // Пустой код — снова язык Windows.
@@ -709,6 +902,7 @@ namespace X23Tray
         {
             poll.Stop();
             Disconnect();
+            updTimer.Stop();
             tray.Visible = false;
             tray.Dispose();
             if (iconHandle != IntPtr.Zero) Native.DestroyIcon(iconHandle);
@@ -725,13 +919,35 @@ namespace X23Tray
             if (args.Length > 0 && args[0] == "--status") { PrintStatus(args); return; }
             if (args.Length > 0 && args[0] == "--test") { SelfTest(); return; }
             if (args.Length > 1 && args[0] == "--render") { RenderSamples(args[1]); return; }
-            bool created;
-            using (var mtx = new Mutex(true, "X23Tray-single-instance", out created))
+            if (args.Length > 0 && args[0] == "--check-update") { CheckUpdate(args); return; }
+            bool updated = args.Length > 0 && args[0] == "--updated";
+            using (var mtx = new Mutex(false, "X23Tray-single-instance"))
             {
-                if (!created) return;
-                Application.EnableVisualStyles();
-                Application.SetCompatibleTextRenderingDefault(false);
-                Application.Run(new TrayApp());
+                // После обновления ждём, пока старая версия закроется и отпустит мьютекс.
+                bool owned;
+                try { owned = mtx.WaitOne(updated ? 20000 : 0); } catch (AbandonedMutexException) { owned = true; }
+                if (!owned) return;
+                try
+                {
+                    if (updated) Updater.CleanupOld(Application.ExecutablePath);
+                    Application.EnableVisualStyles();
+                    Application.SetCompatibleTextRenderingDefault(false);
+                    Application.Run(new TrayApp(updated));
+                }
+                finally { mtx.ReleaseMutex(); }
+            }
+        }
+
+        // Для проверки из консоли: X23Status.exe --check-update [путь\к\X23Tray.exe — поставить туда последний выпуск]
+        static void CheckUpdate(string[] args)
+        {
+            Console.WriteLine("current=" + Updater.Current);
+            var r = Updater.Latest();
+            Console.WriteLine("latest=" + r.Version + " exe=" + r.ExeUrl + " sha256=" + r.Sha256 + " newer=" + Updater.IsNewer(r));
+            if (args.Length > 1)
+            {
+                Updater.Install(r, Path.GetFullPath(args[1]));
+                Console.WriteLine("installed " + System.Reflection.AssemblyName.GetAssemblyName(args[1]).Version + " into " + args[1]);
             }
         }
 

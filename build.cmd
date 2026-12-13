@@ -17,7 +17,7 @@ if not exist .build mkdir .build
 >> ".build\AssemblyInfo.cs" echo [assembly: AssemblyCopyright("MIT License, 2026 akdengi")]
 >> ".build\AssemblyInfo.cs" echo [assembly: AssemblyDescription("Tray indicator for EWEADN X23 series mice")]
 
-"%CSC%" /nologo /codepage:65001 /optimize+ /target:winexe /out:X23Tray.exe /r:System.Windows.Forms.dll /r:System.Drawing.dll X23Tray.cs .build\AssemblyInfo.cs || exit /b 1
+"%CSC%" /nologo /codepage:65001 /optimize+ /target:winexe /out:X23Tray.exe /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.Web.Extensions.dll X23Tray.cs .build\AssemblyInfo.cs || exit /b 1
 rem Console build for diagnostics: X23Status.exe --status
-"%CSC%" /nologo /codepage:65001 /optimize+ /target:exe /out:X23Status.exe /r:System.Windows.Forms.dll /r:System.Drawing.dll X23Tray.cs .build\AssemblyInfo.cs || exit /b 1
+"%CSC%" /nologo /codepage:65001 /optimize+ /target:exe /out:X23Status.exe /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.Web.Extensions.dll X23Tray.cs .build\AssemblyInfo.cs || exit /b 1
 echo OK %VER%

@@ -35,7 +35,22 @@ Icons at 32 px and at the real 16 px tray size: 100%, 64%, 33%, 9%, charging, of
 - **Other settings — EWEADN web utility** — buttons, lighting, sleep, LOD and macros live in
   the official E-HUB utility, which opens in Chrome or Edge.
 - **Run at Windows sign-in** — autostart via `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`.
-- **Open the settings file**, **Refresh**, **Language**, **Exit**. A second instance does not start.
+- **Open the settings file**, **Refresh** (ask the mouse for its state right now), **Language**,
+  **Updates**, **Exit**. A second instance does not start.
+
+## Updates
+
+Starting with 0.0.3, X23Tray checks the [latest release](https://github.com/akdengi/X23Tray/releases/latest)
+a minute after start and then every 6 hours. When a newer version is out, a balloon appears and
+the menu gets **Install version …** at the top. Installing downloads `X23Tray.exe` from the
+release, checks its SHA-256 against GitHub and its assembly name and version, puts it in place of
+the running file (the old one is kept as `X23Tray.exe.old` until the new one starts) and restarts.
+Settings and autostart stay as they are. If the folder is not writable (for example
+`Program Files`), the release page opens instead.
+
+The **Updates** submenu shows the installed version and has **Check now**, **Check automatically**
+(the `updates=` line in the settings file) and **Releases page**. Versions 0.0.1 and 0.0.2 have
+no updater: replace `X23Tray.exe` by hand once.
 
 ## Supported models
 
@@ -83,6 +98,8 @@ Run `X23Tray.exe`. Autostart is a menu item, or drop a shortcut into
 dpi=800,1600,2400,3200,6400,12000
 lowbattery=15
 lang=
+# Check GitHub for updates every 6 hours: 1 — yes, 0 — no
+updates=1
 ```
 
 The mouse does not store DPI values, only the step number, so the table lives in the file and is
@@ -94,6 +111,7 @@ sent to the mouse as a whole whenever a step is picked. It must match the EWEADN
 X23Status.exe --status                 :: mouse state in one line
 X23Status.exe --status --rate 1        :: state and switch to rate code 1 (1000 Hz)
 X23Status.exe --test                   :: check the translation table
+X23Status.exe --check-update           :: installed and latest version on GitHub
 X23Tray.exe --render C:\temp\icons     :: draw the 16/20/24/32 px icons for review (creates the folder)
 ```
 
