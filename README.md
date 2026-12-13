@@ -105,6 +105,23 @@ updates=1
 The mouse does not store DPI values, only the step number, so the table lives in the file and is
 sent to the mouse as a whole whenever a step is picked. It must match the EWEADN web utility.
 
+## Releases
+
+Releases are built by GitHub Actions ([release.yml](.github/workflows/release.yml)) on `windows-latest`
+when a `v*` tag is pushed. Bump `VERSION`, commit, then tag with the release notes as the tag message:
+
+```bat
+git tag -a v0.0.4 -m "What's new …"
+git push origin main v0.0.4
+```
+
+The workflow checks that the tag matches `VERSION`, builds with `build.cmd`, checks the version of
+both exe files and the translation table, and creates the release with `X23Tray.exe` and
+`X23Status.exe` (if the release already exists, it only replaces the files). The tag must match
+`VERSION` and the file must be called `X23Tray.exe`, otherwise the updater will not install it.
+Running the workflow by hand (Actions → release → Run workflow) only builds and checks; the exe
+files are in the run's artifacts.
+
 ## Command line
 
 ```bat

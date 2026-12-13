@@ -1,0 +1,71 @@
+# Сборка и выпуск: тег vX.Y.Z → сборка на Windows → релиз с X23Tray.exe и X23Status.exe.
+# Запуск вручную (Actions → release → Run workflow) — только сборка и проверка, без релиза;
+# exe можно скачать из артефактов запуска.
+name: release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Tag matches VERSION
+        if: startsWith(github.ref, 'refs/tags/')
+        shell: pwsh
+        run: |
+          $ver = (Get-Content VERSION -TotalCount 1).Trim()
+          if ("v$ver" -ne $env:GITHUB_REF_NAME) { throw "Tag $env:GITHUB_REF_NAME does not match VERSION $ver" }
+
+      - name: Build
+        shell: cmd
+        run: build.cmd
+
+      - name: Check
+        shell: pwsh
+        run: |
+          $ver = (Get-Content VERSION -TotalCount 1).Trim()
+          foreach ($f in 'X23Tray.exe', 'X23Status.exe') {
+            $v = (Get-Item $f).VersionInfo.FileVersion
+            if ($v -ne $ver) { throw "$f has version $v, expected $ver" }
+          }
+          $out = .\X23Status.exe --test
+          $out
+          if (-not ($out -match '^OK:')) { throw 'Translation table check failed' }
+          $sum = Get-FileHash X23Tray.exe -Algorithm SHA256
+          "X23Tray.exe $ver sha256=$($sum.Hash.ToLower())"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: X23Tray-${{ github.ref_name }}
+          path: |
+            X23Tray.exe
+            X23Status.exe
+
+      # Если релиз уже создан вручную (со своим описанием) — только заменить файлы,
+      # иначе создать релиз с описанием из сообщения аннотированного тега.
+      - name: Release
+        if: startsWith(github.ref, 'refs/tags/')
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tag = $env:GITHUB_REF_NAME
+          gh release view $tag *> $null
+          if ($LASTEXITCODE -eq 0) {
+            gh release upload $tag X23Tray.exe X23Status.exe --clobber
+          } else {
+            git fetch --force origin "refs/tags/${tag}:refs/tags/${tag}"
+            $notes = git tag -l --format='%(contents)' $tag
+            if (-not "$notes".Trim()) { $notes = $tag }
+            Set-Content notes.md $notes
+            gh release create $tag --title $tag.TrimStart('v') --notes-file notes.md --verify-tag X23Tray.exe X23Status.exe
+          }
+          if ($LASTEXITCODE -ne 0) { throw 'gh failed' }
