@@ -34,7 +34,9 @@ Icons at 32 px and at the real 16 px tray size: 100%, 64%, 33%, 9%, charging, of
   `04F3:026E`, Bluetooth — by the Bluetooth HID path in Windows. If several are present (say, the
   dongle is plugged in while the mouse is on the cable), the one the mouse answers on is used. Plugging the cable in or out
   switches the icon within a couple of seconds, no Refresh needed, and a short balloon
-  says which connection is now used.
+  says which connection is now used. Over Bluetooth the mouse starts answering about
+  10 seconds after the switch (the BLE link needs that long); meanwhile the tooltip says
+  "connecting over Bluetooth…" and the icon keeps the last state.
 - **DPI step** — 1…6 (the table from the settings), sent to the mouse on selection.
 - **Polling rate** — 125…8000 Hz, only the values the mouse supports.
 - **Other settings — EWEADN web utility** — buttons, lighting, sleep, LOD and macros live in

@@ -120,6 +120,7 @@ namespace X23Tray
         static readonly Dictionary<string, string[]> S = new Dictionary<string, string[]> {
         //                                            ru, en, zh, de, es, fr, it
             { "tip.nodongle", new[] { "X23: мышь не найдена", "X23: mouse not found", "X23：未找到鼠标", "X23: Maus nicht gefunden", "X23: ratón no encontrado", "X23 : souris introuvable", "X23: mouse non trovato" } },
+            { "tip.btconnecting", new[] { "X23: подключение по Bluetooth…", "X23: connecting over Bluetooth…", "X23：正在通过蓝牙连接…", "X23: Verbindung über Bluetooth…", "X23: conectando por Bluetooth…", "X23 : connexion Bluetooth…", "X23: connessione Bluetooth…" } },
             { "tip.wait", new[] { "X23: жду ответа мыши", "X23: waiting for the mouse", "X23：等待鼠标响应", "X23: warte auf die Maus", "X23: esperando al ratón", "X23 : en attente de la souris", "X23: in attesa del mouse" } },
             { "tip.offline", new[] { "X23: мышь не на связи (спит или выключена)", "X23: mouse offline (asleep or switched off)", "X23：鼠标未连接（休眠或已关机）", "X23: Maus offline (schläft oder ist aus)", "X23: ratón sin conexión (suspendido o apagado)", "X23 : souris hors ligne (en veille ou éteinte)", "X23: mouse offline (in sospensione o spento)" } },
             { "tip.status", new[] { "X23: {0} · {3}\n{1} · {2}", "X23: {0} · {3}\n{1} · {2}", "X23：{0} · {3}\n{1} · {2}", "X23: {0} · {3}\n{1} · {2}", "X23: {0} · {3}\n{1} · {2}", "X23 : {0} · {3}\n{1} · {2}", "X23: {0} · {3}\n{1} · {2}" } },
@@ -221,6 +222,7 @@ namespace X23Tray
 
         public Link Link { get; private set; }
         public ushort Pid { get; private set; }
+        public MouseStatus Probed { get; private set; } // статус, полученный при выборе устройства
         public event Action<MouseStatus> StatusReceived;
         public event Action Lost;
 
@@ -278,7 +280,12 @@ namespace X23Tray
                 var m = Open(c);
                 if (m == null) continue;
                 if (m.Answers()) { if (first != null) first.Dispose(); return m; }
-                if (first == null) first = m; else m.Dispose();
+                // Никто не ответил, но есть Bluetooth: Windows показывает его, только пока мышь подключена по нему,
+                // а связь по BLE начинает отвечать не сразу (до ~10 с). Берём его — TrayApp будет переоткрывать
+                // его, пока не ответит: устройство, открытое слишком рано, так и не отвечает.
+                if (first == null) first = m;
+                else if (m.Link == Link.Bluetooth && first.Link != Link.Bluetooth) { first.Dispose(); first = m; }
+                else m.Dispose();
             }
             return first;
         }
@@ -296,9 +303,10 @@ namespace X23Tray
         {
             int link = -1;
             var got = new ManualResetEvent(false);
-            Action<MouseStatus> h = s => { link = s.LinkStatus; got.Set(); };
+            Action<MouseStatus> h = s => { link = s.LinkStatus; Probed = s; got.Set(); };
             StatusReceived += h;
-            if (RequestStatus()) got.WaitOne(600);
+            // По Bluetooth (BLE) ответ на запрос статуса приходит примерно через 3 секунды.
+            if (RequestStatus()) got.WaitOne(Link == Link.Bluetooth ? 4000 : 600);
             StatusReceived -= h;
             return link > 0;
         }
@@ -588,6 +596,7 @@ namespace X23Tray
         int devChecks;                  // сколько ещё раз перепроверить после подключения/отключения устройства
         int knownDevices = -1;          // сколько подходящих устройств было при последней проверке
         bool shownOnline;               // значок сейчас показывает мышь на связи
+        bool connecting, exiting;       // идёт поиск мыши в фоне; программа закрывается
         Link? lastLink;                 // через что мышь была на связи в последний раз — для сообщения о смене
         Release update;                 // найденная более новая версия
         Version notified;               // о какой версии уже напомнили в этом сеансе
@@ -611,14 +620,13 @@ namespace X23Tray
             // Кабель вставили или вынули: 10 секунд раз в секунду проверяем, через что мышь теперь отвечает, —
             // кабелю нужно время, чтобы заработать, а донгл ещё какое-то время считает мышь на связи.
             devTimer.Interval = 1000;
-            devTimer.Tick += (s, e) => { if (--devChecks <= 0) devTimer.Stop(); OnDevicesChanged(); };
+            devTimer.Tick += (s, e) => { if (--devChecks <= 0 && (!WaitingForBluetooth || devChecks <= -20)) devTimer.Stop(); OnDevicesChanged(); };
             devices.Changed += StartSwitchWatch;
             tray.BalloonTipClicked += (s, e) => { if (balloonIsUpdate) InstallUpdate(); };
             // Первая проверка через минуту после запуска, дальше — раз в 6 часов.
             updTimer.Interval = justUpdated ? 6 * 3600 * 1000 : 60000;
             updTimer.Tick += (s, e) => { updTimer.Interval = 6 * 3600 * 1000; if (settings.AutoUpdate) CheckUpdate(false); };
             if (CanUpdate) updTimer.Start();
-            Redraw();
             Refresh();
             if (justUpdated) Balloon(L.T("balloon.updated", Updater.Current), ToolTipIcon.Info, false);
         }
@@ -684,7 +692,7 @@ namespace X23Tray
             // Мышь не на связи, а подходящих устройств несколько: возможно, она перешла на кабель или Bluetooth.
             if (mouse != null && status != null && status.LinkStatus == 0 && Mouse.Candidates().Count > 1) Disconnect();
             if (mouse == null) Connect();
-            if (mouse != null && !mouse.RequestStatus()) Disconnect();
+            else if (!mouse.RequestStatus()) { Disconnect(); Connect(); }
             Redraw();
         }
 
@@ -698,16 +706,64 @@ namespace X23Tray
             var list = Mouse.Candidates();
             bool changed = list.Count != knownDevices;
             knownDevices = list.Count;
+            if (connecting) return;
             var cable = list.Find(c => c.Link == Link.Cable);
             if (cable != null && (mouse == null || mouse.Link != Link.Cable))
             {
-                var m = Mouse.TryOpen(cable);
-                if (m != null) { Disconnect(); Attach(m); Refresh(); devTimer.Stop(); return; }
+                connecting = true;
+                ThreadPool.QueueUserWorkItem(_ =>
+                {
+                    Mouse m = null;
+                    try { m = Mouse.TryOpen(cable); } catch { }
+                    ui.BeginInvoke(new Action(() =>
+                    {
+                        connecting = false;
+                        if (m != null && !exiting) { Disconnect(); Use(m); devTimer.Stop(); }
+                        else
+                        {
+                            if (m != null) m.Dispose();
+                            if (changed || !Online) { Disconnect(); Connect(); }
+                        }
+                        Redraw();
+                    }));
+                });
+                return;
             }
-            if (changed || !Online) { Disconnect(); Refresh(); }
+            if (changed || !Online) { Disconnect(); Connect(); Redraw(); }
         }
 
-        void Connect() { Attach(Mouse.Open()); }
+        // Мышь перешла на Bluetooth, а ответа по нему ещё нет — соединение BLE поднимается.
+        bool WaitingForBluetooth { get { return btWait && !Online; } }
+        bool btWait;
+
+        // Поиск мыши идёт в фоне: проверка каждого устройства ждёт ответа (по Bluetooth — до 4,5 с),
+        // а меню и значок не должны подвисать.
+        void Connect()
+        {
+            if (connecting || mouse != null) return;
+            connecting = true;
+            ThreadPool.QueueUserWorkItem(_ =>
+            {
+                Mouse m = null;
+                try { m = Mouse.Open(); } catch { }
+                ui.BeginInvoke(new Action(() =>
+                {
+                    connecting = false;
+                    if (mouse != null || exiting) { if (m != null) m.Dispose(); return; }
+                    Use(m);
+                    Redraw();
+                }));
+            });
+        }
+
+        void Use(Mouse m)
+        {
+            Attach(m);
+            btWait = mouse != null && mouse.Link == Link.Bluetooth && mouse.Probed == null;
+            if (mouse == null) return;
+            if (mouse.Probed != null) OnStatus(mouse.Probed); // по Bluetooth не ждём второй ответ ~3 с
+            if (mouse != null && !mouse.RequestStatus()) Disconnect();
+        }
 
         void Attach(Mouse m)
         {
@@ -727,6 +783,7 @@ namespace X23Tray
         {
             bool wasOnline = Online;
             status = s;
+            if (s.LinkStatus != 0) btWait = false;
             // Мышь только что пропала со связи, а устройств несколько — скорее всего, она перешла на кабель
             // или обратно на донгл: переподключаемся сразу, не дожидаясь следующего опроса.
             if (wasOnline && s.LinkStatus == 0 && Mouse.Candidates().Count > 1)
@@ -788,10 +845,15 @@ namespace X23Tray
         void Redraw()
         {
             // Пока мышь переходит между кабелем и донглом (до 10 с), значок не сереет, а держит последнее состояние.
-            if (!Online && devTimer.Enabled && shownOnline) return;
+            if (!Online && (devTimer.Enabled || connecting) && shownOnline)
+            {
+                if (WaitingForBluetooth) tray.Text = Tip(L.T("tip.btconnecting"));
+                return;
+            }
             shownOnline = Online;
             string tip;
-            if (mouse == null) tip = L.T("tip.nodongle");
+            if (WaitingForBluetooth && devTimer.Enabled) tip = L.T("tip.btconnecting");
+            else if (mouse == null) tip = L.T(connecting ? "tip.wait" : "tip.nodongle");
             else if (status == null) tip = L.T("tip.wait");
             else if (status.LinkStatus == 0) tip = L.T("tip.offline");
             else tip = L.T("tip.status", BatteryText(), DpiValueText(), RateText(status.ReportRate), LinkText());
@@ -915,7 +977,7 @@ namespace X23Tray
                 inst.Font = new Font(inst.Font, FontStyle.Bold);
                 m.Items.Add(inst);
             }
-            if (mouse == null) m.Items.Add(Info(L.T("menu.nodongle")));
+            if (mouse == null) m.Items.Add(Info(L.T(connecting ? "menu.wait" : "menu.nodongle")));
             else if (status == null) m.Items.Add(Info(L.T("menu.wait")));
             else if (!Online) m.Items.Add(Info(L.T("menu.offline")));
             else
@@ -1083,6 +1145,7 @@ namespace X23Tray
 
         protected override void ExitThreadCore()
         {
+            exiting = true;
             poll.Stop();
             Disconnect();
             updTimer.Stop();
@@ -1153,7 +1216,7 @@ namespace X23Tray
             foreach (string code in L.Codes)
             {
                 L.Code = code;
-                var tips = new List<string> { L.T("tip.nodongle"), L.T("tip.wait"), L.T("tip.offline") };
+                var tips = new List<string> { L.T("tip.nodongle"), L.T("tip.wait"), L.T("tip.offline"), L.T("tip.btconnecting") };
                 foreach (string bat in new[] { "100%", L.T("battery.charging"), L.T("battery.full") })
                     foreach (string link in new[] { "link.24", "link.cable", "link.bt" })
                         tips.Add(L.T("tip.status", bat, "12000 DPI", L.T("rate.hz", 8000), L.T(link)));
@@ -1197,13 +1260,13 @@ namespace X23Tray
                 done.Set();
             };
             Console.WriteLine("request=" + m.RequestStatus());
-            if (!done.WaitOne(2000)) Console.WriteLine("no status report");
+            if (!done.WaitOne(5000)) Console.WriteLine("no status report");
             if (args.Length > 2 && args[1] == "--rate")
             {
                 done.Reset();
                 Console.WriteLine("set rate code " + args[2] + " ack=" + m.Send(4, new byte[] { byte.Parse(args[2]) }, 0));
                 m.RequestStatus();
-                if (!done.WaitOne(2000)) Console.WriteLine("no status report");
+                if (!done.WaitOne(5000)) Console.WriteLine("no status report");
             }
             m.Dispose();
         }
